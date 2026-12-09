@@ -1,4 +1,4 @@
-;; Select a demo from this directory. Only this entry point interprets --dev.
+;; Resolve demo paths relative to this script so it also runs from demos/.
 (import (scheme base) (scheme process-context) (scheme write)
         (only builtins str)
         (only (scheme python) list->python-list)
@@ -21,7 +21,7 @@
     (cond
       ((equal? name "embedded-mixer")
        (unless (or (null? rest) (equal? rest '("--dev"))) (usage))
-       ;; This demo demonstrates an existing Python application's event loop.
+       ;; The embedded demo owns QApplication in Python, so pass --dev on to its host.
        (execv executable
               (list->python-list (append (list executable (join directory "embedded_mixer.py")) (map str rest)))))
       ((member name '("cart" "cues" "mixer"))

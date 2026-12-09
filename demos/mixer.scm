@@ -27,6 +27,8 @@
               (string->number (byte 2) 16)
               (string->number (byte 4) 16)))))
 
+;; Keep partial input in the field until Enter or focus loss. After a commit
+;; attempt, show the current RGB color even if the draft was invalid.
 (define (hex-editor)
   (let* ((field (QLineEdit))
          (cancel (QShortcut (QKeySequence "Escape") field)))

@@ -106,6 +106,8 @@
        (lambda (color) (.setPixmap panel (stage-image color)))))
     panel))
 
+;; The source model follows playback order. The proxy lets the operator
+;; sort the visible rows without changing which cue plays next.
 (define (cue-sheet)
   (let* ((table (QTableView))
          (model (QStandardItemModel 0 2 table))

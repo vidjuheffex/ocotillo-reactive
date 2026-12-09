@@ -24,6 +24,8 @@ class MixerWindow(QMainWindow):
         super().__init__()
         source = source or Path(__file__).with_name("embedded-mixer.scm")
         session = panel_session(source)
+        session.run("(import (scheme base) (mixer document)) (define newdocument make-mixer-document)")
+        self.make_document = session.env["newdocument"]
         self.make_panel = None
         self.setWindowTitle("Embedded mixers")
         self.tabs = QTabWidget()
@@ -45,25 +47,30 @@ class MixerWindow(QMainWindow):
             self.make_panel = session.env["mixer"]
             self.add_panel()
 
-    def build_panel(self, factory, name, initial=None):
-        """Build one panel and keep its current color on the panel itself."""
-        color = []
+    def build_panel(self, factory, name, document=None):
+        """Bind a replacement view to the tab’s document, or start a new mix."""
+        if document is None:
+            document = self.make_document()
+
         def report(value):
-            color[:] = [value]
             self.statusBar().showMessage(f"{name} · {value}")
 
-        panel = factory(report, initial) if initial else factory(report)
-        panel.current_color = color
+        panel = factory(document, report)
+        panel.document = document
         return panel
 
     def prepare_reload(self, factory):
-        """Stage all tabs before replacing any active panel."""
+        """Build replacement panels against the open tabs’ existing documents.
+
+        Returns:
+            A callback that swaps the tabs after every panel builds successfully.
+        """
         panels = []
         try:
             for i in range(self.tabs.count()):
                 old = self.tabs.widget(i)
                 name = self.tabs.tabText(i)
-                panels.append((name, self.build_panel(factory, name, old.current_color[0])))
+                panels.append((name, self.build_panel(factory, name, old.document)))
             if self.make_panel is None:
                 panels.append(("Mixer 1", self.build_panel(factory, "Mixer 1")))
         except Exception:

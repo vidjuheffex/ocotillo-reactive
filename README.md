@@ -42,16 +42,24 @@ host compiles the Scheme source once with `ocotillo.Session`, takes the
 `mixer` procedure from the session, and calls it for each panel:
 
 ```python
-panel = make_panel(on_color_changed)
+document = make_document()
+panel = make_panel(document, on_color_changed)
 tabs.addTab(panel, "Mixer")
 ```
 
-The Scheme procedure returns a native `QWidget`. Its local reactive cells
-belong to that invocation. The host owns the theme, shortcuts, and event loop.
+The Scheme procedure returns a native `QWidget`. The document owns the reactive RGB cells and undo history. The host owns the theme, shortcuts, and event loop.
 Removing a tab leaves its widget alive, so the host calls `deleteLater()` to
 destroy it; the panel releases its subscriptions on Qt’s `destroyed` signal.
-These panels share the state engine’s undo history; the embedded demo does
-not expose per-panel Undo controls. [Python host](demos/embedded_mixer.py) ·
+Each mixer tab has its own Undo and Redo buttons. On a live rebuild the host passes the same document to the new panel, so both
+Undo and Redo still work across the edit.
+
+To give a document its own history, create one with `(make-history)` and
+bind `current-history` with `parameterize` while creating its reactive
+cells. Later edits to those cells use that history from any view. Buttons
+can call `(undo history)` and `(redo history)` and follow the reactive
+predicates `(history-can-undo? history)` and `(history-can-redo? history)`.
+Applications that use `(undo)` and `(redo)` use the current history, which
+defaults to a single application-wide history. [Python host](demos/embedded_mixer.py) ·
 [Scheme panel](demos/embedded-mixer.scm)
 
 ## Write an application

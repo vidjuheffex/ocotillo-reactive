@@ -32,6 +32,7 @@
 (define-library (reactive)
   (export define-reactive define-reactive-once define-computed watch batch
           retain-cell binding-module on-dispose call-with-undo-group
+          make-history current-history history-can-undo? history-can-redo?
           undo redo can-undo? can-redo? forget-history)
   (import (scheme base)
           (only ocotillo.lang.core declaration-module)
@@ -48,8 +49,9 @@
     ;; error in place of returning a value. Either way the next read
     ;; evaluates it. A stale cell's dependents are stale too.
     (define-record-type cell
-      (make-cell value expression stale? failed? sources dependents)
+      (make-cell value expression stale? failed? sources dependents history)
       cell?
+      (history cell-history)
       (value cell-value set-cell-value!)
       (expression cell-expression)
       (stale? cell-stale? set-cell-stale!)
@@ -58,12 +60,12 @@
       (dependents cell-dependents set-cell-dependents!))
 
     (define (reactive-cell value)
-      (make-cell value #f #f #f '() '()))
+      (make-cell value #f #f #f '() '() (current-history)))
 
     ;; The expression is a procedure of no arguments. It isn't called until
     ;; the cell is read.
     (define (computed-cell expression)
-      (make-cell #f expression #t #f '() '()))
+      (make-cell #f expression #t #f '() '() #f))
 
     ;; The cell whose expression is being evaluated, or #f.
     (define evaluating (make-parameter #f))
@@ -134,8 +136,11 @@
     ;; Assigns a reactive variable's cell. The value it had is noted in the
     ;; step under way, unless the step has an earlier one.
     (define (cell-set! cell value)
-      (unless (assq cell step)
-        (set! step (cons (cons cell (cell-value cell)) step)))
+      (let* ((history (cell-history cell)) (step (history-step history)))
+        (when (null? step)
+          (set! pending (cons history pending)))
+        (unless (assq cell step)
+          (set-history-step! history (cons (cons cell (cell-value cell)) step))))
       (assign! cell value)
       (update!))
 
@@ -152,8 +157,8 @@
                    (set! changed? #f)
                    (for-each (lambda (watcher) (watcher)) watchers)
                    (settle))
-                  ((pair? step)
-                   (end-step!)
+                  ((pair? pending)
+                   (end-step! (car pending))
                    (settle)))))))
 
     ;; Undo.
@@ -168,26 +173,35 @@
     ;; The steps hold their cells and values, so only the last `step-limit`
     ;; are kept. Undoing a step assigns its cells and nothing else: what the
     ;; program did besides isn't taken back.
-    (define step '())
-    (define undo-steps '())
-    (define redo-steps '())
+    (define-record-type history
+      (%make-history step undo redo group undoable redoable)
+      history?
+      (step history-step set-history-step!)
+      (undo history-undo set-history-undo!)
+      (redo history-redo set-history-redo!)
+      (group history-group set-history-group!)
+      (undoable history-undoable)
+      (redoable history-redoable))
+
+    (define (make-history)
+      (define (flag) (make-cell #f #f #f #f '() '() #f))
+      (%make-history '() '() '() #f (flag) (flag)))
+    (define current-history (make-parameter (make-history)))
+    ;; Only histories with unfinished assignments need settling after a batch.
+    (define pending '())
     (define step-limit 100)
 
     ;; Adjacent updates made with the same token share a history entry.
     ;; Watchers still run after each update, even across Qt event callbacks.
     (define undo-group (make-parameter #f))
-    (define last-group #f)
     (define (call-with-undo-group token thunk)
       (parameterize ((undo-group token)) (thunk)))
 
     ;; Whether there's a step to undo, and one to redo. They are cells so
     ;; that an expression which reads one is evaluated again when it changes.
-    (define undoable? (reactive-cell #f))
-    (define redoable? (reactive-cell #f))
-
-    (define (note-steps!)
-      (assign! undoable? (pair? undo-steps))
-      (assign! redoable? (pair? redo-steps)))
+    (define (note-steps! h)
+      (assign! (history-undoable h) (pair? (history-undo h)))
+      (assign! (history-redoable h) (pair? (history-redo h))))
 
     (define (first-of count items)
       (if (or (= count 0) (null? items))
@@ -208,22 +222,23 @@
 
     ;; Ends the step under way. If it changed a cell it can be undone from
     ;; now on, and what was undone before it can't be redone.
-    (define (end-step!)
-      (let ((changes (changes-made step)))
-        (set! step '())
+    (define (end-step! h)
+      (let ((changes (changes-made (history-step h))))
+        (set-history-step! h '())
+        (set! pending (without h pending))
         (when (pair? changes)
-          (if (and last-group (eq? last-group (undo-group)) (pair? undo-steps))
-              (let* ((original (car undo-steps))
+          (if (and (history-group h) (eq? (history-group h) (undo-group)) (pair? (history-undo h)))
+              (let* ((original (car (history-undo h)))
                      (added (filter-new-changes changes original))
                      (merged (changes-made (append original added))))
-                (set! undo-steps (if (null? merged) (cdr undo-steps)
-                                     (cons merged (cdr undo-steps))))
-                (when (null? merged) (set! last-group #f)))
+                (set-history-undo! h (if (null? merged) (cdr (history-undo h))
+                                     (cons merged (cdr (history-undo h)))))
+                (when (null? merged) (set-history-group! h #f)))
               (begin
-                (set! undo-steps (first-of step-limit (cons changes undo-steps)))
-                (set! last-group (undo-group))))
-          (set! redo-steps '())
-          (note-steps!))))
+                (set-history-undo! h (first-of step-limit (cons changes (history-undo h))))
+                (set-history-group! h (undo-group))))
+          (set-history-redo! h '())
+          (note-steps! h))))
 
     ;; Gives each cell the value it's listed with, and returns the changes
     ;; that take that back.
@@ -239,47 +254,54 @@
     ;; variable assigned in it has the value it had before. Without such a
     ;; step it does nothing. In a batch, what the batch has assigned so far
     ;; is the last step.
-    (define (undo)
-      (end-step!)
-      (set! last-group #f)
-      (when (pair? undo-steps)
-        (let ((changes (car undo-steps)))
-          (set! undo-steps (cdr undo-steps))
-          (set! redo-steps (cons (make-changes! changes) redo-steps))
-          (note-steps!)
-          (update!))))
+    (define (undo . histories)
+      (let ((h (if (null? histories) (current-history) (car histories))))
+        (end-step! h)
+        (set-history-group! h #f)
+        (when (pair? (history-undo h))
+          (let ((changes (car (history-undo h))))
+            (set-history-undo! h (cdr (history-undo h)))
+            (set-history-redo! h (cons (make-changes! changes) (history-redo h)))
+            (note-steps! h)
+            (update!)))))
 
     ;; (redo) makes the step that was last undone again. Without one it
     ;; does nothing, and there is none once a variable has been assigned
     ;; after the undo.
-    (define (redo)
-      (end-step!)
-      (set! last-group #f)
-      (when (pair? redo-steps)
-        (let ((changes (car redo-steps)))
-          (set! redo-steps (cdr redo-steps))
-          (set! undo-steps (cons (make-changes! changes) undo-steps))
-          (note-steps!)
-          (update!))))
+    (define (redo . histories)
+      (let ((h (if (null? histories) (current-history) (car histories))))
+        (end-step! h)
+        (set-history-group! h #f)
+        (when (pair? (history-redo h))
+          (let ((changes (car (history-redo h))))
+            (set-history-redo! h (cdr (history-redo h)))
+            (set-history-undo! h (cons (make-changes! changes) (history-undo h)))
+            (note-steps! h)
+            (update!)))))
 
     ;; (forget-history) leaves nothing to undo or redo, also of what a batch
     ;; that is under way has assigned. The variables keep their values.
-    (define (forget-history)
-      (set! last-group #f)
-      (set! step '())
-      (set! undo-steps '())
-      (set! redo-steps '())
-      (note-steps!)
-      (update!))
+    (define (forget-history . histories)
+      (let ((h (if (null? histories) (current-history) (car histories))))
+        (set-history-group! h #f)
+        (set-history-step! h '())
+        (set! pending (without h pending))
+        (set-history-undo! h '())
+        (set-history-redo! h '())
+        (note-steps! h)
+        (update!)))
 
     ;; `can-undo?` is whether `(undo)` has a step to take back, and
     ;; `can-redo?` whether `(redo)` has one to make again. Each is read as a
     ;; computed variable is, and followed as one.
+    (define (history-can-undo? h) (cell-ref (history-undoable h)))
+    (define (history-can-redo? h) (cell-ref (history-redoable h)))
+
     (define-syntax can-undo?
-      (identifier-syntax (cell-ref undoable?)))
+      (identifier-syntax (history-can-undo? (current-history))))
 
     (define-syntax can-redo?
-      (identifier-syntax (cell-ref redoable?)))
+      (identifier-syntax (history-can-redo? (current-history))))
 
     (define (call-in-batch thunk)
       (let ((result (parameterize ((busy? #t)) (thunk))))

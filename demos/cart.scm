@@ -19,7 +19,8 @@
 (define (money amount)
   (string-append "$" (format amount ".2f")))
 
-;; A charge can't be undone, so the checkout leaves nothing to undo.
+;; Canceling either prompt leaves the cart intact. Confirming clears the
+;; cart and its undo history so Undo cannot reopen a completed checkout.
 (define-flow (checkout)
   (let ((name (or (ask "Your name?") (leave))))
     (unless (confirm (string-append "Charge " name " " (money total) "?"))

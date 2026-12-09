@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QSlider, QToolButton
+from PySide6.QtWidgets import QApplication, QPushButton, QSlider, QToolButton
 
 from demos.embedded_mixer import MixerWindow
 
@@ -41,6 +41,14 @@ class EmbeddedMixerTest(unittest.TestCase):
             host.add_panel()
             tabs = host.tabs
             tabs.widget(0).findChild(QSlider).setValue(180)
+            tabs.widget(0).findChild(QSlider).setValue(210)
+            def click(index, title):
+                buttons = tabs.widget(index).findChildren(QPushButton)
+                button = next(button for button in buttons if button.text() == title)
+                self.assertTrue(button.isEnabled())
+                button.click()
+
+            click(0, "Undo")
             tabs.widget(1).findChild(QSlider).setValue(20)
             old = tabs.widget(0)
             text = source.read_text()
@@ -55,6 +63,15 @@ class EmbeddedMixerTest(unittest.TestCase):
                 slider = tabs.widget(i).findChild(QSlider)
                 self.assertEqual(slider.accessibleName(), "Scarlet")
                 self.assertEqual(slider.value(), value)
+            first = tabs.widget(0).findChild(QSlider)
+            click(0, "Redo")
+            self.assertEqual(first.value(), 210)
+            click(0, "Undo")
+            click(0, "Undo")
+            self.assertEqual(first.value(), 63)
+            self.assertEqual(tabs.widget(1).findChild(QSlider).value(), 20)
+            click(1, "Undo")
+            self.assertEqual(tabs.widget(1).findChild(QSlider).value(), 63)
             self.assertTrue(host.isVisible())
 
     def test_independent_panels_and_host_ownership(self):
@@ -77,6 +94,17 @@ class EmbeddedMixerTest(unittest.TestCase):
             self.assertEqual(second.value(), 63)
             second.setValue(0)
             self.assertEqual(first.value(), 180)
+            def button(index, text):
+                buttons = host.tabs.widget(index).findChildren(QPushButton)
+                return next(button for button in buttons if button.text() == text)
+
+            host.tabs.setCurrentIndex(0)
+            button(0, "Undo").click()
+            self.assertEqual((first.value(), second.value()), (63, 0))
+            second.setValue(10)
+            self.assertTrue(button(0, "Redo").isEnabled())
+            button(0, "Redo").click()
+            self.assertEqual((first.value(), second.value()), (180, 10))
             host.close_panel(1)
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
@@ -86,7 +114,7 @@ class EmbeddedMixerTest(unittest.TestCase):
 
         observer = Observer()
         ref = weakref.ref(observer)
-        panel = host.make_panel(observer)
+        panel = host.make_panel(host.make_document(), observer)
         host.tabs.addTab(panel, "Observer")
         panel.findChild(QSlider).setValue(128)
         self.assertEqual(observer.color, "#8067F4")
