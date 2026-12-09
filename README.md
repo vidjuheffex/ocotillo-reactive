@@ -32,7 +32,7 @@ the remaining arguments. Each demo also runs directly, for example
 
 From inside `demos/`, run `uv run ocotillo run.scm embedded-mixer` or
 launch the host directly with `uv run python embedded_mixer.py`. Add `--dev`
-to either command to reload the Scheme panel and its imported libraries on
+gto either command to reload the Scheme panel and its imported libraries on
 save. The host keeps its tabs, selected tab, and each mixer’s color. **New mixer** opens another tab
 with its own RGB state. Close a tab with its × button and open another with
 the host’s New shortcut. The status bar receives color changes from Scheme.
@@ -86,19 +86,48 @@ value. Changes to the state engine itself require a restart.
 
 ## Install in another project
 
-This repository builds a Python wheel named `ocotillo-reactive`. It contains
-the R7RS library sources, the PySide6 development
-host, and Qt stylesheets. Installing it also installs Ocotillo and PySide6
-Essentials. From another uv project:
+Install the library from its checkout (adjust the path for your project):
 
 ```sh
-uv add /path/to/ocotillo-reactive
-export OCOTILLO_LIBRARY_PATH="$(uv run python -c 'from ocotillo_reactive import LIBRARY_DIR; print(LIBRARY_DIR)')${OCOTILLO_LIBRARY_PATH:+:$OCOTILLO_LIBRARY_PATH}"
-uv run ocotillo path/to/app.scm
+uv add ../ocotillo-pyside6
 ```
 
-Set the search path once per shell. Ocotillo discovers the Scheme imports and
-owns program arguments. In this checkout, `pyproject.toml` supplies the path.
+This example requires an Ocotillo build with installed-library discovery.
+While that feature is unreleased, install the local Ocotillo checkout in the
+same project with `uv add ../ocotillo`.
+
+Save the dinner-table example above as `your-app.scm` and run it normally:
+
+```sh
+uv run ocotillo your-app.scm
+```
+
+### Optional live reload
+
+Your app chooses how to enable reload. To support an environment variable
+and a `--dev` flag, put the UI example in `dinner.scm` and use this as
+`your-app.scm`. Run it from the directory containing both files.
+
+```scheme
+(import (scheme base) (scheme process-context)
+        (only ocotillo run)
+        (only (reactive qt live) launch))
+
+(let* ((args (cdr (command-line)))
+       (dev-flag? (and (pair? args) (equal? (car args) "--dev")))
+       (app-args (if dev-flag? (cdr args) args)))
+  (if (or dev-flag? (equal? (get-environment-variable "DINNER_DEV") "1"))
+      (exit (apply launch "dinner.scm" app-args))
+      (run "dinner.scm" (list->vector app-args))))
+```
+
+```sh
+DINNER_DEV=1 uv run ocotillo your-app.scm
+uv run ocotillo your-app.scm --dev
+```
+
+Both commands watch the UI and its imported project libraries. The plain
+`uv run ocotillo your-app.scm` command runs the same UI normally.
 
 ## Library modules
 
@@ -127,7 +156,9 @@ owns the file watcher, event timers, development menu, animated indicator, and
 window replacement. The [Scheme reload loop](src/ocotillo_reactive/scheme/reactive/qt/live/program.sld)
 calls Ocotillo’s session API and the Python import machinery through Scheme
 interop. It uses Ocotillo’s import metadata to reload dependencies in order.
-`define-reactive` uses Ocotillo 0.3.2’s `declaration-module` query at macro expansion time, so
+The live launcher searches the package’s `dev-libs` directory first. Its
+version of `(reactive)` reuses `(reactive core)` and supplies a
+`define-reactive` that uses Ocotillo 0.3.2’s `declaration-module` query at macro expansion time, so
 the host can retain a cell by its module and binding name across revisions.
 The demo owns its editable cue list and playback rules. A reusable
 table model would earn its place when another app needs shared behavior such

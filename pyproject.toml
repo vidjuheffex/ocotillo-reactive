@@ -11,6 +11,9 @@ dependencies = [
     "pyside6-essentials>=6.10",
 ]
 
+[project.entry-points."ocotillo.library_paths"]
+reactive = "ocotillo_reactive:LIBRARY_DIR"
+
 # Where Ocotillo looks for the libraries.
 [tool.ocotillo]
 library-path = ["src/ocotillo_reactive/scheme", "demos"]

@@ -8,12 +8,15 @@ import ocotillo
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QTabWidget
 
-from ocotillo_reactive import LIBRARY_DIR
+from ocotillo_reactive import LIBRARY_DIR, configure_live
 
 
-def panel_session(source):
+def panel_session(source, dev=False):
     """Locate Scheme libraries beside the panel and in the installed package."""
-    ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR])
+    if dev:
+        configure_live(source)
+    else:
+        ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR])
     return ocotillo.Session()
 
 
@@ -23,7 +26,7 @@ class MixerWindow(QMainWindow):
     def __init__(self, dev=False, source=None):
         super().__init__()
         source = source or Path(__file__).with_name("embedded-mixer.scm")
-        session = panel_session(source)
+        session = panel_session(source, dev)
         session.run("(import (scheme base) (mixer document)) (define newdocument make-mixer-document)")
         self.make_document = session.env["newdocument"]
         self.make_panel = None

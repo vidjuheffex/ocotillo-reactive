@@ -20,6 +20,24 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton
 
 
 class ReloadTest(unittest.TestCase):
+    def test_library_path_switch_with_shared_cache(self):
+        """Compile the same renamed import in normal, live, then normal mode."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "probe.sld"
+            source.write_text(
+                "(define-library (probe) (export value local) "
+                "(import (scheme base) (rename (reactive) (define-reactive state))) "
+                "(begin (state value 7) (define (local) (state n 1) n)))"
+            )
+            for mode in ("normal", "live", "normal"):
+                with self.subTest(mode=mode):
+                    subprocess.run(
+                        [sys.executable, __file__, "--probe", str(source), mode],
+                        check=True, cwd=root,
+                        env={**os.environ, "OCOTILLO_BUILD_DIR": str(root / "cache")},
+                    )
+
     def test_live_edits(self):
         # The fixture must import its own editable copy of the Scheme modules.
         subprocess.run([sys.executable, __file__, "--live-edit-fixture"], check=True)
@@ -106,7 +124,7 @@ class ReloadTest(unittest.TestCase):
             click("Live +")
             self.assertEqual(label(), "USD 12.50")
             self.assertEqual(button.text(), "λ")
-            core = root / "src/ocotillo_reactive/scheme/reactive.sld"
+            core = root / "src/ocotillo_reactive/scheme/reactive/core.sld"
             core.write_text(core.read_text() + "\n;; edit\n")
             wait_for(lambda: "State engine changed" in diagnostic.text())
             with patch("os.execv") as replace_process:
@@ -120,5 +138,26 @@ class ReloadTest(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--live-edit-fixture"]:
         ReloadTest().exercise_live_edits()
+    elif sys.argv[1:2] == ["--probe"]:
+        from ocotillo_reactive import LIBRARY_DIR, configure_live
+
+        source = Path(sys.argv[2])
+        live = sys.argv[3] == "live"
+        if live:
+            configure_live(source)
+        else:
+            ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR])
+        owners = []
+        session = ocotillo.Session({"__name__": "__main__", "record": owners.append})
+        def load_probe():
+            session.run("(import (probe)) (define total (+ value (local)))")
+
+        session.env["loadprobe"] = load_probe
+        session.run("(import (scheme base) (reactive)) "
+                    "(parameterize ((retain-cell (lambda (name make) "
+                    "(record (binding-module)) (make)))) (loadprobe))")
+        case = unittest.TestCase()
+        case.assertEqual(session.env["total"], 8)
+        case.assertEqual(owners, ["probe"] if live else [])
     else:
         unittest.main()
