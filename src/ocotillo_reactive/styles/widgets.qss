@@ -1,0 +1,35 @@
+QWidget { background: #f6f5f1; color: #1d2129; font-size: 14px; }
+QLabel { background: transparent; }
+QLabel[look=heading] { font-size: 40px; font-weight: 600; }
+QLabel[look=caption] { font-size: 13px; color: #6a717d; }
+QPushButton {
+  background: #ffffff; border: 1px solid #cfd3da; border-radius: 8px;
+  padding: 8px 18px; min-width: 48px;
+}
+QPushButton:hover { background: #f1f3f6; }
+QPushButton:pressed { background: #e3e6eb; }
+QPushButton:disabled { background: #f1f0ec; border-color: #e1e2e3; color: #a9aeb6; }
+QPushButton:default, QPushButton[look=primary] {
+  background: #2563eb; border-color: #2563eb; color: #ffffff; font-weight: 600;
+}
+QPushButton:default:hover, QPushButton[look=primary]:hover {
+  background: #1d55d1; border-color: #1d55d1;
+}
+QPushButton:default:pressed, QPushButton[look=primary]:pressed {
+  background: #1848b3; border-color: #1848b3;
+}
+QPushButton[look=primary]:disabled {
+  background: #b4c7f3; border-color: #b4c7f3; color: #ffffff;
+}
+QPushButton[look=quiet] {
+  background: transparent; border-color: transparent; color: #2563eb;
+  padding: 4px 8px; min-width: 0;
+}
+QPushButton[look=quiet]:hover { background: #e7eaf0; }
+QPushButton[look=quiet]:pressed { background: #d9dde5; }
+QPushButton[look=quiet]:disabled { background: transparent; color: #a9aeb6; }
+QLineEdit {
+  background: #ffffff; border: 1px solid #cfd3da; border-radius: 6px;
+  padding: 6px 8px; selection-background-color: #2563eb; selection-color: #ffffff;
+}
+QLineEdit:focus { border-color: #2563eb; }

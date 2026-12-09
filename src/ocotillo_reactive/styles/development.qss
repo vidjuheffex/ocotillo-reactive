@@ -1,0 +1,17 @@
+QToolButton#devTools {
+    background: #25262a; color: #f5f5f6; border: 1px solid #393a3f;
+    border-radius: 16px; padding: 0; font-size: 15px;
+    font-weight: 600;
+}
+QToolButton#devTools:hover, QToolButton#devTools:pressed { background: #393a40; border-color: #4c4d53; }
+QToolButton#devTools[warning="true"] { background: #ffebbf; color: #774600; border-color: #fff2d5; }
+QToolButton#devTools:focus { border-color: #a6baff; }
+QToolButton#devTools::menu-indicator { image: none; width: 0; }
+
+QMenu#devMenu { background: #25262a; color: #f5f5f6; border: 1px solid #414247; padding: 4px; }
+QMenu#devMenu::item { padding: 5px 12px; font-size: 13px; }
+QMenu#devMenu::item:disabled { color: #c3c4cb; }
+QMenu#devMenu::item:selected { background: #414247; }
+QMenu#devMenu::separator { height: 1px; background: #414247; margin: 3px 8px; }
+
+QStatusBar#devStatus::item { border: none; }

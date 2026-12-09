@@ -1,0 +1,8 @@
+__pycache__/
+*.py[oc]
+
+# Modules Ocotillo generates
+.scheme-build/
+
+.venv
+.DS_Store
