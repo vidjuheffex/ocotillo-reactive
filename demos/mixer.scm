@@ -1,9 +1,9 @@
 ;; Mix a color with three native sliders. Presets apply as one undo step.
-(import (scheme base) (scheme python) (reactive) (reactive qt)
+(import (scheme base) (scheme python) (reactive) (reactive qt) (mixer controls)
         (only PySide6.QtCore Qt)
         (only re fullmatch Match)
         (only PySide6.QtGui QKeySequence QShortcut)
-        (only PySide6.QtWidgets QSlider QLabel QLineEdit)
+        (only PySide6.QtWidgets QLabel QLineEdit)
         (only builtins format))
 
 (define-reactive red 63)
@@ -12,20 +12,6 @@
 (define-computed hex
   (string-append "#" (format red "02X") (format green "02X") (format blue "02X")))
 
-(define (rgb-slider name read write!)
-  (let ((slider (QSlider Qt.Horizontal)) (drag #f))
-    (.setRange slider 0 255)
-    (.setAccessibleName slider name)
-    (.connect slider.sliderPressed (lambda () (set! drag (list 'drag))))
-    (.connect slider.sliderReleased (lambda () (set! drag #f)))
-    (bind-property! slider read (lambda (s v) (.setValue s v)) slider.valueChanged
-      (lambda (s v) (call-with-undo-group drag (lambda () (write! v)))))))
-
-(define-syntax channel
-  (syntax-rules ()
-    ((_ name value)
-     (column (row (label name) (label value))
-             (rgb-slider name (lambda () value) (lambda (v) (set! value v)))))))
 
 (define (preset r g b)
   (set! red r)

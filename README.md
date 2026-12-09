@@ -13,6 +13,7 @@ From this checkout, with uv and Python 3.12–3.14:
 uv run ocotillo demos/run.scm mixer
 uv run ocotillo demos/run.scm cues --dev
 uv run ocotillo demos/run.scm cart
+uv run ocotillo demos/run.scm embedded-mixer --dev
 ```
 
 The demo runner accepts `--dev` immediately after the demo name and forwards
@@ -26,6 +27,32 @@ the remaining arguments. Each demo also runs directly, for example
 
 <img src="docs/name.png" alt="Cart checkout asking for a name" width="220">
 <img src="docs/charge.png" alt="Cart checkout confirming the amount" width="220">
+
+## Embed a panel in a PySide6 app
+
+From inside `demos/`, run `uv run ocotillo run.scm embedded-mixer` or
+launch the host directly with `uv run python embedded_mixer.py`. Add `--dev`
+to either command to reload the Scheme panel and its imported libraries on
+save. The host keeps its tabs, selected tab, and each mixer’s color. **New mixer** opens another tab
+with its own RGB state. Close a tab with its × button and open another with
+the host’s New shortcut. The status bar receives color changes from Scheme.
+
+Create the host’s `QApplication` before importing `(reactive qt)`. The Python
+host compiles the Scheme source once with `ocotillo.Session`, takes the
+`mixer` procedure from the session, and calls it for each panel:
+
+```python
+panel = make_panel(on_color_changed)
+tabs.addTab(panel, "Mixer")
+```
+
+The Scheme procedure returns a native `QWidget`. Its local reactive cells
+belong to that invocation. The host owns the theme, shortcuts, and event loop.
+Removing a tab leaves its widget alive, so the host calls `deleteLater()` to
+destroy it; the panel releases its subscriptions on Qt’s `destroyed` signal.
+These panels share the state engine’s undo history; the embedded demo does
+not expose per-panel Undo controls. [Python host](demos/embedded_mixer.py) ·
+[Scheme panel](demos/embedded-mixer.scm)
 
 ## Write an application
 
@@ -92,7 +119,7 @@ owns the file watcher, event timers, development menu, animated indicator, and
 window replacement. The [Scheme reload loop](src/ocotillo_reactive/scheme/reactive/qt/live/program.sld)
 calls Ocotillo’s session API and the Python import machinery through Scheme
 interop. It uses Ocotillo’s import metadata to reload dependencies in order.
-`define-reactive` records the declaring module at macro expansion time, so
+`define-reactive` uses Ocotillo 0.3.2’s `declaration-module` query at macro expansion time, so
 the host can retain a cell by its module and binding name across revisions.
 The demo owns its editable cue list and playback rules. A reusable
 table model would earn its place when another app needs shared behavior such
@@ -117,6 +144,7 @@ QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_cart.scm
 QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_mixer.scm
 QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_cues.scm
 uv run python tests/test_reload.py
+uv run python tests/test_embedded_mixer.py
 ```
 
 ## License

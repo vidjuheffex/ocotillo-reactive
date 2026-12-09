@@ -1,21 +1,32 @@
 ;; Select a demo from this directory. Only this entry point interprets --dev.
 (import (scheme base) (scheme process-context) (scheme write)
         (only builtins str)
+        (only (scheme python) list->python-list)
+        (only os execv)
+        (only sys executable)
         (only os.path dirname join)
         (only ocotillo run)
         (only (reactive qt live) launch))
 
 (define (usage)
-  (display "Usage: ocotillo demos/run.scm {cart|cues|mixer} [--dev] [ARG ...]\n"
+  (display "Usage: ocotillo demos/run.scm {cart|cues|mixer} [--dev] [ARG ...]\n       ocotillo demos/run.scm embedded-mixer [--dev]\n"
            (current-error-port))
   (exit 2))
 
-(let ((args (cdr (command-line))))
-  (unless (and (pair? args) (member (car args) '("cart" "cues" "mixer")))
-    (usage))
-  (let ((path (join (dirname (str (car (command-line))))
-                    (str (string-append (car args) ".scm"))))
-        (rest (cdr args)))
-    (if (and (pair? rest) (equal? (car rest) "--dev"))
-        (exit (apply launch path (cdr rest)))
-        (run path (list->vector (map str rest))))))
+(let* ((argv (command-line))
+       (directory (dirname (str (car argv))))
+       (args (cdr argv)))
+  (when (null? args) (usage))
+  (let ((name (car args)) (rest (cdr args)))
+    (cond
+      ((equal? name "embedded-mixer")
+       (unless (or (null? rest) (equal? rest '("--dev"))) (usage))
+       ;; This demo demonstrates an existing Python application's event loop.
+       (execv executable
+              (list->python-list (append (list executable (join directory "embedded_mixer.py")) (map str rest)))))
+      ((member name '("cart" "cues" "mixer"))
+       (let ((path (join directory (str (string-append name ".scm")))))
+         (if (and (pair? rest) (equal? (car rest) "--dev"))
+             (exit (apply launch path (cdr rest)))
+             (run path (list->vector (map str rest))))))
+      (else (usage)))))

@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -20,6 +21,10 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton
 
 class ReloadTest(unittest.TestCase):
     def test_live_edits(self):
+        # The fixture must import its own editable copy of the Scheme modules.
+        subprocess.run([sys.executable, __file__, "--live-edit-fixture"], check=True)
+
+    def exercise_live_edits(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             shutil.copytree(ROOT / "src", root / "src")
@@ -113,4 +118,7 @@ class ReloadTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:] == ["--live-edit-fixture"]:
+        ReloadTest().exercise_live_edits()
+    else:
+        unittest.main()

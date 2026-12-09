@@ -1,6 +1,6 @@
 ;; Source discovery and revision lifetime for the live Qt host.
 (define-library (reactive qt live program)
-  (export open-program program-name rebuild! watch-paths core-changed? build-error restart)
+  (export open-program open-panel-program program-name rebuild! watch-paths core-changed? build-error restart)
   (import (scheme base) (scheme python)
           (only ocotillo.lang.core call/kw)
           (only builtins vars)
@@ -21,12 +21,15 @@
       (pending pending-of set-pending!) (error build-error set-error!))
 
     (define (open-program file . args)
-      (let* ((path (.resolve (Path (str file))))
-             (sys (import_module "sys"))
-             (settings (discover path))
-             (roots (append (tuple->list settings.library_path) (list LIBRARY_DIR))))
+      (let* ((p (open-panel-program file)) (path (path-of p)) (sys (import_module "sys")))
         (attribute-set! sys "argv" (list->python-list (cons (str path) (map str args))))
         (.insert sys.path 0 (str path.parent))
+        p))
+
+    (define (open-panel-program file)
+      (let* ((path (.resolve (Path (str file))))
+             (settings (discover path))
+             (roots (append (tuple->list settings.library_path) (list LIBRARY_DIR))))
         (call/kw configure (library_path (list->python-list roots)))
         (import_module "reactive_qt")
         (let* ((engine (import_module "reactive"))
@@ -105,7 +108,7 @@
                   (cons "__main__" (pending-of p)))
         cells))
 
-    (define (evaluate-revision p sources)
+    (define (evaluate-revision p sources resolve)
       (let* ((cells (unchanged-cells p))
              (cleanup '()) (views '())
              (env (make-dict "__name__" "__main__"))
@@ -137,8 +140,8 @@
             (parameterize ((retain-cell (lambda (name make) (keep (binding-module) name make))))
               (reloadlibs)
               (parameterize ((on-dispose dispose) (present-ui present)) (build)))")
-          (unless (= (length views) 1) (error "define-ui must present one window"))
-          (let ((modules (project-modules p env)) (next (make-dict)))
+          (let ((result (resolve env views))
+                (modules (project-modules p env)) (next (make-dict)))
             (for-each (lambda (path)
                         (dict-set! next path (if (dict-exists? sources path)
                                                  (dict-ref sources path) (.read_text path))))
@@ -149,9 +152,9 @@
             (set-sources! p next)
             (set-cleanup! p cleanup)
             (set-pending! p '())
-            (car views)))))
+            result))))
 
-    (define (rebuild! p)
+    (define (rebuild! p resolve)
       (guard (e (else
                   (set-error! p (str (string-append (class-name (object-class e)) ": " (str e))))
                   (print_exception e)
@@ -161,4 +164,4 @@
           (if (and (equal? sources (sources-of p)) (null? (pending-of p)))
               #f
               (begin (mark-edits! p sources)
-                     (evaluate-revision p sources))))))))
+                     (evaluate-revision p sources resolve))))))))
