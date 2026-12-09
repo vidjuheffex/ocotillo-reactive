@@ -114,7 +114,7 @@
     (lambda () (QTimer.singleShot 0 leave-cart))))
 
 (QTimer.singleShot 0 use-cart)
-(load "src/ocotillo_reactive/demos/cart.scm")
+(load "demos/cart.scm")
 
 (test-assert "the cart was used to the end" used-to-the-end?)
 

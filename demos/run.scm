@@ -1,4 +1,4 @@
-;; Select a bundled demo. Only this entry point interprets --dev.
+;; Select a demo from this directory. Only this entry point interprets --dev.
 (import (scheme base) (scheme process-context) (scheme write)
         (only builtins str)
         (only os.path dirname join)

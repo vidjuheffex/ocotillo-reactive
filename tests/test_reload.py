@@ -24,7 +24,7 @@ class ReloadTest(unittest.TestCase):
             shutil.copytree(ROOT / "src", root / "src")
             shutil.copy(ROOT / "pyproject.toml", root)
             program = root / "store.scm"
-            shutil.copy(ROOT / "src/ocotillo_reactive/demos/cart.scm", program)
+            shutil.copy(ROOT / "demos/cart.scm", program)
             currency = root / "src/ocotillo_reactive/scheme/currency.sld"
             currency.write_text('(define-library (currency) (export prefix) '
                                 '(import (scheme base) (reactive)) '

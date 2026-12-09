@@ -1,7 +1,7 @@
 ;; A shopping cart: a total that follows a count and a price, a checkout
 ;; that asks before it charges, and an Undo.
 ;;
-;;   reactive-qt cart
+;;   uv run ocotillo demos/run.scm cart
 
 (import (scheme base)
         (reactive)
