@@ -25,11 +25,11 @@
 
 (define-library (reactive qt)
   (export define-ui present-ui window column row label button style enabled-when
-          ask confirm notify)
+          bind-slider ask confirm notify)
   (import (scheme base)
           (scheme write)
           (scheme python)
-          (only (reactive) watch batch on-dispose)
+          (only (reactive) watch batch on-dispose call-with-undo-group)
           (only (reactive flow) await)
           (only ocotillo_reactive stylesheet)
           (only weakref ref)
@@ -110,6 +110,28 @@
         ((on-dispose) stop)
         (.connect widget.destroyed (lambda arguments (stop)))
         widget))
+
+    ;; Bind a configured QSlider in both directions. Suppress only our own
+    ;; write-back when Qt clamps a value or another subscriber needs its signal.
+    (define (bind-slider! slider read write!)
+      (let ((gesture #f) (syncing? (make-parameter #f)) (active? #t))
+        (follow! slider read
+          (lambda (widget value)
+            (parameterize ((syncing? #t)) (.setValue widget value))))
+        (.connect slider.sliderPressed (lambda () (set! gesture (list 'drag))))
+        (.connect slider.sliderReleased (lambda () (set! gesture #f)))
+        (.connect slider.valueChanged
+          (lambda (value)
+            (when (and active? (not (syncing?)))
+              (call-with-undo-group gesture (lambda () (write! value))))))
+        ((on-dispose) (lambda () (set! active? #f)))
+        slider))
+
+    (define-syntax bind-slider
+      (syntax-rules ()
+        ((_ widget variable)
+         (bind-slider! widget (lambda () variable)
+                       (lambda (value) (set! variable value))))))
 
     (define (make-label read)
       (follow! (QLabel) read

@@ -9,13 +9,17 @@
 (define-computed hex
   (string-append "#" (format red "02X") (format green "02X") (format blue "02X")))
 
-(define (channel name read write)
+(define (rgb-slider name)
   (let ((slider (QSlider Qt.Horizontal)))
     (.setRange slider 0 255)
     (.setAccessibleName slider name)
-    ((on-dispose) (watch (read) (lambda (value) (.setValue slider value))))
-    (.connect slider.valueChanged write)
-    (column (row (label name) (label (read))) slider)))
+    slider))
+
+(define-syntax channel
+  (syntax-rules ()
+    ((_ name value)
+     (column (row (label name) (label value))
+             (bind-slider (rgb-slider name) value)))))
 
 (define (preset r g b)
   (set! red r)
@@ -35,9 +39,9 @@
   (window "Color mixer"
     (swatch)
     (style 'heading (label hex))
-    (channel "Red" (lambda () red) (lambda (v) (set! red v)))
-    (channel "Green" (lambda () green) (lambda (v) (set! green v)))
-    (channel "Blue" (lambda () blue) (lambda (v) (set! blue v)))
+    (channel "Red" red)
+    (channel "Green" green)
+    (channel "Blue" blue)
     (row (button "Cobalt" (preset 63 103 244))
          (button "Coral" (preset 255 111 97))
          (button "Moss" (preset 74 121 85)))

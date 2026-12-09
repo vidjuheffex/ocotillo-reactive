@@ -22,7 +22,7 @@ the remaining arguments. Each demo also runs directly, for example
 | Color mixer | Lighting rehearsal | Shopping cart |
 | --- | --- | --- |
 | <img src="docs/mixer.png" alt="RGB sliders and a color swatch" width="240"> | <img src="docs/cues.png" alt="Curtain call lighting cue with playback controls" width="240"> | <img src="docs/cart.png" alt="Shopping cart with quantity and undo controls" width="240"> |
-| Drag the native sliders to mix a color. Apply a three-channel preset, then undo it in one step. [Source](demos/mixer.scm) | Play three lighting cues on Qt’s timer, pause the rehearsal, or advance manually. [Source](demos/cues.scm) | Change the quantity, undo edits, then check out through two dialogs in a single Scheme flow. [Source](demos/cart.scm) |
+| Drag a slider to update the swatch live. Undo an entire drag or a three-channel preset in one step. [Source](demos/mixer.scm) | Play three lighting cues on Qt’s timer, pause the rehearsal, or advance manually. [Source](demos/cues.scm) | Change the quantity, undo edits, then check out through two dialogs in a single Scheme flow. [Source](demos/cart.scm) |
 
 <img src="docs/name.png" alt="Cart checkout asking for a name" width="220">
 <img src="docs/charge.png" alt="Cart checkout confirming the amount" width="220">

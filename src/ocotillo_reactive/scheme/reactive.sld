@@ -31,7 +31,7 @@
 
 (define-library (reactive)
   (export define-reactive define-reactive-once define-computed watch batch
-          retain-cell on-dispose
+          retain-cell on-dispose call-with-undo-group
           undo redo can-undo? can-redo? forget-history)
   (import (scheme base)
           (scheme python)
@@ -174,6 +174,13 @@
     (define redo-steps '())
     (define step-limit 100)
 
+    ;; Adjacent updates made with the same token share a history entry.
+    ;; Watchers still run after each update, even across Qt event callbacks.
+    (define undo-group (make-parameter #f))
+    (define last-group #f)
+    (define (call-with-undo-group token thunk)
+      (parameterize ((undo-group token)) (thunk)))
+
     ;; Whether there's a step to undo, and one to redo. They are cells so
     ;; that an expression which reads one is evaluated again when it changes.
     (define undoable? (reactive-cell #f))
@@ -195,13 +202,27 @@
              (changes-made (cdr changes)))
             (else (cons (car changes) (changes-made (cdr changes))))))
 
+    (define (filter-new-changes changes original)
+      (cond ((null? changes) '())
+            ((assq (caar changes) original) (filter-new-changes (cdr changes) original))
+            (else (cons (car changes) (filter-new-changes (cdr changes) original)))))
+
     ;; Ends the step under way. If it changed a cell it can be undone from
     ;; now on, and what was undone before it can't be redone.
     (define (end-step!)
       (let ((changes (changes-made step)))
         (set! step '())
         (when (pair? changes)
-          (set! undo-steps (first-of step-limit (cons changes undo-steps)))
+          (if (and last-group (eq? last-group (undo-group)) (pair? undo-steps))
+              (let* ((original (car undo-steps))
+                     (added (filter-new-changes changes original))
+                     (merged (changes-made (append original added))))
+                (set! undo-steps (if (null? merged) (cdr undo-steps)
+                                     (cons merged (cdr undo-steps))))
+                (when (null? merged) (set! last-group #f)))
+              (begin
+                (set! undo-steps (first-of step-limit (cons changes undo-steps)))
+                (set! last-group (undo-group))))
           (set! redo-steps '())
           (note-steps!))))
 
@@ -221,6 +242,7 @@
     ;; is the last step.
     (define (undo)
       (end-step!)
+      (set! last-group #f)
       (when (pair? undo-steps)
         (let ((changes (car undo-steps)))
           (set! undo-steps (cdr undo-steps))
@@ -233,6 +255,7 @@
     ;; after the undo.
     (define (redo)
       (end-step!)
+      (set! last-group #f)
       (when (pair? redo-steps)
         (let ((changes (car redo-steps)))
           (set! redo-steps (cdr redo-steps))
@@ -243,6 +266,7 @@
     ;; (forget-history) leaves nothing to undo or redo, also of what a batch
     ;; that is under way has assigned. The variables keep their values.
     (define (forget-history)
+      (set! last-group #f)
       (set! step '())
       (set! undo-steps '())
       (set! redo-steps '())
