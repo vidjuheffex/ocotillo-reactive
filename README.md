@@ -22,7 +22,7 @@ the remaining arguments. Each demo also runs directly, for example
 | Color mixer | Lighting rehearsal | Shopping cart |
 | --- | --- | --- |
 | <img src="docs/mixer.png" alt="RGB sliders and a color swatch" width="240"> | <img src="docs/cues.png" alt="Curtain call lighting cue with playback controls" width="240"> | <img src="docs/cart.png" alt="Shopping cart with quantity and undo controls" width="240"> |
-| Drag a slider for a live preview, or type a hex color and tab out. Undo restores all channels in one step. [Source](demos/mixer.scm) | Edit cue names and durations in the sheet, reorder the running order, then play it on Qt’s timer. [Source](demos/cues.scm) | Change the quantity, undo edits, then check out through two dialogs in a single Scheme flow. [Source](demos/cart.scm) |
+| Drag a slider for a live preview, or type a hex color and tab out. Undo restores all channels in one step. [Source](demos/mixer.scm) | Insert, rename, reorder, or delete a cue during rehearsal. Undo restores its timing and selection. [Source](demos/cues.scm) | Change the quantity, undo edits, then check out through two dialogs in a single Scheme flow. [Source](demos/cart.scm) |
 
 <img src="docs/name.png" alt="Cart checkout asking for a name" width="220">
 <img src="docs/charge.png" alt="Cart checkout confirming the amount" width="220">
@@ -83,7 +83,9 @@ The reactive core owns dependency tracking, batching, and undo. The Qt
 target owns widget lifetimes and binding a reactive value to a native
 property and signal. Demos choose interaction behavior. For example, the
 mixer groups a drag into one undo step and validates hex input on commit.
-The cue sheet uses the same binding with a native table. A cue keeps its identity when its row moves.
+The cue sheet uses the same binding for selection in a native table view.
+Click a column header to sort the display by name or duration. Cycling back
+to unsorted shows rehearsal order. Playback always follows rehearsal order. A cue keeps its identity when its row moves.
 
 Write new behavior in Scheme first. The [Scheme live host](src/ocotillo_reactive/scheme/reactive/qt/live.sld)
 owns the file watcher, event timers, development menu, animated indicator, and
@@ -92,9 +94,9 @@ calls Ocotillo’s session API and the Python import machinery through Scheme
 interop. It uses Ocotillo’s import metadata to reload dependencies in order.
 `define-reactive` records the declaring module at macro expansion time, so
 the host can retain a cell by its module and binding name across revisions.
-The editable cue sheet currently keeps its three rows in the demo. A reusable
+The demo owns its editable cue list and playback rules. A reusable
 table model would earn its place when another app needs shared behavior such
-as inserting rows or filtering a selection.
+as tracking selection through a filter.
 
 ## Appearance
 
