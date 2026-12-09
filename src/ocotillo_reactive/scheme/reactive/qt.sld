@@ -25,11 +25,11 @@
 
 (define-library (reactive qt)
   (export define-ui present-ui window column row label button style enabled-when
-          bind-slider ask confirm notify)
+          bind-property! ask confirm notify)
   (import (scheme base)
           (scheme write)
           (scheme python)
-          (only (reactive) watch batch on-dispose call-with-undo-group)
+          (only (reactive) watch batch on-dispose)
           (only (reactive flow) await)
           (only ocotillo_reactive stylesheet)
           (only weakref ref)
@@ -111,27 +111,20 @@
         (.connect widget.destroyed (lambda arguments (stop)))
         widget))
 
-    ;; Bind a configured QSlider in both directions. Suppress only our own
-    ;; write-back when Qt clamps a value or another subscriber needs its signal.
-    (define (bind-slider! slider read write!)
-      (let ((gesture #f) (syncing? (make-parameter #f)) (active? #t))
-        (follow! slider read
-          (lambda (widget value)
-            (parameterize ((syncing? #t)) (.setValue widget value))))
-        (.connect slider.sliderPressed (lambda () (set! gesture (list 'drag))))
-        (.connect slider.sliderReleased (lambda () (set! gesture #f)))
-        (.connect slider.valueChanged
-          (lambda (value)
-            (when (and active? (not (syncing?)))
-              (call-with-undo-group gesture (lambda () (write! value))))))
+    ;; Reflect the expression into a native widget and route its signal back.
+    ;; Only suppress our own callback during reflection; other Qt listeners
+    ;; still receive the signal. Neither callback needs to capture the widget.
+    (define (bind-property! widget read show signal receive!)
+      (let ((held (ref widget)) (active? #t) (reflecting? (make-parameter #f)))
+        (follow! widget read
+          (lambda (target value)
+            (parameterize ((reflecting? #t)) (show target value))))
+        (.connect signal
+          (lambda args
+            (when (and active? (not (reflecting?)))
+              (apply receive! (held) args))))
         ((on-dispose) (lambda () (set! active? #f)))
-        slider))
-
-    (define-syntax bind-slider
-      (syntax-rules ()
-        ((_ widget variable)
-         (bind-slider! widget (lambda () variable)
-                       (lambda (value) (set! variable value))))))
+        widget))
 
     (define (make-label read)
       (follow! (QLabel) read

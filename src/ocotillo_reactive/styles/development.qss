@@ -15,3 +15,5 @@ QMenu#devMenu::item:selected { background: #414247; }
 QMenu#devMenu::separator { height: 1px; background: #414247; margin: 3px 8px; }
 
 QStatusBar#devStatus::item { border: none; }
+
+QLabel#devRing { background: transparent; }

@@ -13,8 +13,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ocotillo_reactive.live import LiveApp
-from PySide6.QtWidgets import QLabel, QPushButton
+import ocotillo
+from PySide6.QtCore import QFileSystemWatcher, QTimer
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton
 
 
 class ReloadTest(unittest.TestCase):
@@ -32,51 +33,60 @@ class ReloadTest(unittest.TestCase):
                                 '(define prefix (if (= count 7) "$" "wrong"))))')
             program.write_text(program.read_text().replace("(only builtins format)",
                                "(currency) (only builtins format)").replace('"$"', "prefix"))
-            cart = LiveApp(program)
+            ocotillo.libraries.discover(program)
+            session = ocotillo.Session({"__name__": "__main__", "path": str(program)})
+            session.run("(import (scheme base) (reactive qt live)) "
+                        "(define host (open-live-window path))")
+            window = session.env["host"]
+            button = window.findChild(QToolButton, "devTools")
+            menu = button.menu()
+            diagnostic = menu.actions()[0]
+            debounce = window.findChild(QTimer, "liveDebounce")
+            animation = window.findChild(QTimer, "liveAnimation")
 
             def wait_for(predicate):
                 deadline = time.monotonic() + 5
                 while not predicate() and time.monotonic() < deadline:
-                    cart.app.processEvents()
+                    QApplication.processEvents()
                     time.sleep(0.01)
                 self.assertTrue(predicate())
 
             def label():
-                return cart.window.centralWidget().findChild(QLabel).text()
+                return window.centralWidget().findChild(QLabel).text()
 
             def click(title):
-                buttons = cart.window.centralWidget().findChildren(QPushButton)
+                buttons = window.centralWidget().findChildren(QPushButton)
                 next(button for button in buttons if button.text() == title).click()
 
             click("+")
             self.assertEqual(label(), "$12.50")
-            old = cart.window.centralWidget()
+            old = window.centralWidget()
             source = program.read_text()
             program.write_text("(")
-            wait_for(lambda: cart.timer.isActive())
-            self.assertEqual(cart.window.statusBar().currentMessage(), "")
-            frame = cart.dev_button.grab().toImage()
-            wait_for(lambda: cart.dev_button.animation.isActive()
-                     and cart.dev_button.grab().toImage() != frame)
-            wait_for(lambda: not cart.timer.isActive())
-            self.assertTrue(cart.dev_button.animation.isActive())
-            phase = cart.dev_button.angle
-            cart.schedule_refresh(program)
-            self.assertEqual(cart.dev_button.angle, phase)
-            wait_for(lambda: not cart.dev_button.animation.isActive())
-            self.assertEqual(cart.dev_button.text(), "λ !")
-            self.assertIs(cart.window.centralWidget(), old)
-            self.assertIn("IncompleteInput", cart.diagnostic.text())
+            wait_for(lambda: debounce.isActive())
+            self.assertEqual(window.statusBar().currentMessage(), "")
+            frame = button.grab().toImage()
+            wait_for(lambda: animation.isActive()
+                     and button.grab().toImage() != frame)
+            wait_for(lambda: not debounce.isActive())
+            self.assertTrue(animation.isActive())
+            phase = button.grab().toImage()
+            window.findChild(QFileSystemWatcher).fileChanged.emit(str(program))
+            self.assertEqual(button.grab().toImage(), phase)
+            wait_for(lambda: not animation.isActive())
+            self.assertEqual(button.text(), "λ !")
+            self.assertIs(window.centralWidget(), old)
+            self.assertIn("IncompleteInput", diagnostic.text())
 
             replacement = root / "saved.tmp"
             replacement.write_text(source.replace("Shopping Cart", "Updated Cart")
+                                   .replace("(* count price)", "(- (* count price) discount)")
                                    .replace("(define-reactive count 0)",
                                             "(define-reactive count (error \"reran\"))\n"
                                             "(define-reactive discount 0)"))
             replacement.replace(program)
-            wait_for(lambda: cart.window.windowTitle() == "Updated Cart")
+            wait_for(lambda: window.windowTitle() == "Updated Cart")
             self.assertEqual(label(), "$12.50")
-            self.assertIn(("__main__", "discount"), cart.cells)
             currency.write_text(currency.read_text().replace('"$"', '"USD "')
                                 .replace("count 7)", "count 99)", 1))
             wait_for(lambda: label() == "USD 12.50")
@@ -87,19 +97,19 @@ class ReloadTest(unittest.TestCase):
             qt.write_text(qt.read_text().replace('(QPushButton (text title))',
                           '(QPushButton (text (string-append "Live " title)))'))
             wait_for(lambda: any(b.text() == "Live +" for b in
-                                 cart.window.centralWidget().findChildren(QPushButton)))
+                                 window.centralWidget().findChildren(QPushButton)))
             click("Live +")
             self.assertEqual(label(), "USD 12.50")
-            self.assertEqual(cart.dev_button.text(), "λ")
+            self.assertEqual(button.text(), "λ")
             core = root / "src/ocotillo_reactive/scheme/reactive.sld"
             core.write_text(core.read_text() + "\n;; edit\n")
-            wait_for(lambda: "State engine changed" in cart.diagnostic.text())
-            with patch("ocotillo_reactive.live.os.execv") as replace_process:
-                cart.dev_menu.actions()[-1].trigger()
+            wait_for(lambda: "State engine changed" in diagnostic.text())
+            with patch("os.execv") as replace_process:
+                menu.actions()[-1].trigger()
                 replace_process.assert_called_once_with(
                     sys.executable, [sys.executable, *sys.orig_argv[1:]]
                 )
-            cart.window.close()
+            window.close()
 
 
 if __name__ == "__main__":

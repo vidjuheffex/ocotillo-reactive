@@ -22,7 +22,7 @@ the remaining arguments. Each demo also runs directly, for example
 | Color mixer | Lighting rehearsal | Shopping cart |
 | --- | --- | --- |
 | <img src="docs/mixer.png" alt="RGB sliders and a color swatch" width="240"> | <img src="docs/cues.png" alt="Curtain call lighting cue with playback controls" width="240"> | <img src="docs/cart.png" alt="Shopping cart with quantity and undo controls" width="240"> |
-| Drag a slider to update the swatch live. Undo an entire drag or a three-channel preset in one step. [Source](demos/mixer.scm) | Play three lighting cues on Qt’s timer, pause the rehearsal, or advance manually. [Source](demos/cues.scm) | Change the quantity, undo edits, then check out through two dialogs in a single Scheme flow. [Source](demos/cart.scm) |
+| Drag a slider for a live preview, or type a hex color and tab out. Undo restores all channels in one step. [Source](demos/mixer.scm) | Edit cue names and durations in the sheet, reorder the running order, then play it on Qt’s timer. [Source](demos/cues.scm) | Change the quantity, undo edits, then check out through two dialogs in a single Scheme flow. [Source](demos/cart.scm) |
 
 <img src="docs/name.png" alt="Cart checkout asking for a name" width="220">
 <img src="docs/charge.png" alt="Cart checkout confirming the amount" width="220">
@@ -43,7 +43,7 @@ the remaining arguments. Each demo also runs directly, for example
 ```
 
 In this checkout, save this as `dinner.scm` and run `uv run ocotillo dinner.scm`. For live
-editing, run `uv run reactive-qt --dev dinner.scm`. Save a change to the label
+editing, run `uv run ocotillo dev.scm dinner.scm`. Save a change to the label
 after inviting a guest. The window rebuilds with the guest count and undo
 history intact. New top-level state initializes on its first save. Open **λ**
 for build diagnostics or **Restart with fresh state** to try a new initial
@@ -58,19 +58,12 @@ Essentials. From another uv project:
 
 ```sh
 uv add /path/to/ocotillo-reactive
-uv run reactive-qt path/to/app.scm
+export OCOTILLO_LIBRARY_PATH="$(uv run python -c 'from ocotillo_reactive import LIBRARY_DIR; print(LIBRARY_DIR)')${OCOTILLO_LIBRARY_PATH:+:$OCOTILLO_LIBRARY_PATH}"
+uv run ocotillo path/to/app.scm
 ```
 
-To use the Ocotillo command directly in another project, add the installed
-Scheme source directory to its library search path:
-
-```sh
-uv run ocotillo --library-path "$(uv run python -c 'from ocotillo_reactive import LIBRARY_DIR; print(LIBRARY_DIR)')" path/to/app.scm
-```
-
-The optional `reactive-qt` launcher supplies that path and forwards arguments
-after the filename. With a checkout, `uv build` produces the wheel and source
-distribution. Akku packaging is outside the current distribution.
+Set the search path once per shell. Ocotillo discovers the Scheme imports and
+owns program arguments. In this checkout, `pyproject.toml` supplies the path.
 
 ## Library modules
 
@@ -83,6 +76,25 @@ distribution. Akku packaging is outside the current distribution.
 
 The [library reference](docs/reference.md) explains dependency tracking,
 flow threading, and the public forms.
+
+## Project direction
+
+The reactive core owns dependency tracking, batching, and undo. The Qt
+target owns widget lifetimes and binding a reactive value to a native
+property and signal. Demos choose interaction behavior. For example, the
+mixer groups a drag into one undo step and validates hex input on commit.
+The cue sheet uses the same binding with a native table. A cue keeps its identity when its row moves.
+
+Write new behavior in Scheme first. The [Scheme live host](src/ocotillo_reactive/scheme/reactive/qt/live.sld)
+owns the file watcher, event timers, development menu, animated indicator, and
+window replacement. The [Scheme reload loop](src/ocotillo_reactive/scheme/reactive/qt/live/program.sld)
+calls Ocotillo’s session API and the Python import machinery through Scheme
+interop. It uses Ocotillo’s import metadata to reload dependencies in order.
+`define-reactive` records the declaring module at macro expansion time, so
+the host can retain a cell by its module and binding name across revisions.
+The editable cue sheet currently keeps its three rows in the demo. A reusable
+table model would earn its place when another app needs shared behavior such
+as inserting rows or filtering a selection.
 
 ## Appearance
 
@@ -100,6 +112,8 @@ uv run ocotillo tests/test_reactive.scm
 uv run ocotillo tests/test_flow.scm
 QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_qt.scm
 QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_cart.scm
+QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_mixer.scm
+QT_QPA_PLATFORM=offscreen uv run ocotillo tests/test_cues.scm
 uv run python tests/test_reload.py
 ```
 

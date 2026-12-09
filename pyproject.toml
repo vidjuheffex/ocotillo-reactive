@@ -18,9 +18,6 @@ library-path = ["src/ocotillo_reactive/scheme"]
 [project.urls]
 Repository = "https://github.com/vidjuheffex/ocotillo-reactive"
 
-[project.scripts]
-reactive-qt = "ocotillo_reactive.cli:main"
-
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
 build-backend = "uv_build"

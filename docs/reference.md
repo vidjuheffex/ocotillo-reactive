@@ -184,7 +184,7 @@ the last three are called from a flow.
 
 | Form | |
 | --- | --- |
-| `(bind-slider widget variable)` | Connects an existing Qt slider to an assignable reactive variable and returns the slider. With Qt tracking enabled (the default), dragging updates subscribers immediately. Consecutive changes from the same drag undo together. Configure the slider range to match the state. |
+| `(bind-property! widget read show signal receive!)` | Calls `(show widget (read))` initially and when its reactive dependencies change. Calls `(receive! widget arg ...)` for native signal emissions, suppressing write-back while applying the model. Returns the widget. The binding stops on widget destruction or live-view disposal. |
 | `(label expression)` | Shows the expression's value as `display` writes it, and shows it again when it changes. |
 | `(button title body ...)` | Evaluates the body each time it's clicked. The body is a batch. |
 | `(column child ...)` | Arranges widgets from top to bottom. |
