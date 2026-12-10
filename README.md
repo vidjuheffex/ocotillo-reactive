@@ -92,10 +92,6 @@ Install the library from its checkout (adjust the path for your project):
 uv add ../ocotillo-pyside6
 ```
 
-This example requires an Ocotillo build with installed-library discovery.
-While that feature is unreleased, install the local Ocotillo checkout in the
-same project with `uv add ../ocotillo`.
-
 Save the dinner-table example above as `your-app.scm` and run it normally:
 
 ```sh
