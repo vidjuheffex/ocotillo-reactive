@@ -30,14 +30,17 @@
     (notify (string-append "Thanks, " name "!"))))
 
 (define requires-items (properties (enabled (> count 0))))
-(define primary (properties (look "primary")))
-(define quiet (properties (look "quiet")))
+(define primary (properties (class "primary")))
+(define quiet (properties (class "quiet")))
 
-(define-ui
+(application
+  (properties
+    (style "Fusion")
+    (styleSheet (qss "styles/default.qss")))
   (window "Shopping Cart"
-    (label (money total) (properties (look "heading")))
+    (label (money total) (properties (class "heading")))
     (label (string-append (number->string count) " × " (money price))
-      (properties (look "caption")))
+      (properties (class "caption")))
     (row
       (button "−" (properties requires-items)
         (on clicked () (set! count (- count 1))))

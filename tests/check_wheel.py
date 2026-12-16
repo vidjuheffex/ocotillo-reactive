@@ -12,7 +12,17 @@ import ocotillo_reactive as reactive
 
 PROGRAM = """
 (import (scheme base) (ocotillo python) (reactive) (reactive flow)
-        (reactive qt) (reactive qt table) (reactive qt async) (reactive qt live))
+        (reactive qt) (reactive qt table) (reactive qt async) (reactive qt live)
+        (only PySide6.QtWidgets QApplication))
+
+(define app (QApplication.instance))
+(unless (equal? "" (.styleSheet app)) (error "Unexpected library theme"))
+(parameterize ((present-ui (lambda (widget)
+                             (unless (equal? "/* base */\\n/* override */" (.styleSheet widget))
+                               (error "Stylesheets out of order")))))
+  (application
+    (window "Consumer"
+      (properties (styleSheet (qss "base.qss" "local.qss"))))))
 
 (define-reactive volume 25)
 (define bar (slider volume))
@@ -31,9 +41,8 @@ def main():
         for module in (reactive, qt)
     ):
         raise RuntimeError("Expected a wheel installation, found the source tree")
-    for name in ("widgets.qss", "development.qss"):
-        if not qt.stylesheet(name).strip():
-            raise RuntimeError(f"Empty stylesheet {name}")
+    if not qt.stylesheet("development.qss").strip():
+        raise RuntimeError("Empty development stylesheet")
     for path in (
         reactive.PACKAGE_DIR / "dev-libs/reactive.sld",
         qt.PACKAGE_DIR / "live_overlay.py",
@@ -42,7 +51,11 @@ def main():
             raise FileNotFoundError(path)
 
     with TemporaryDirectory() as directory:
-        program = Path(directory) / "consumer.scm"
+        source = Path(directory) / "app"
+        source.mkdir()
+        (source / "base.qss").write_text("/* base */", encoding="utf-8")
+        (source / "local.qss").write_text("/* override */", encoding="utf-8")
+        program = source / "consumer.scm"
         program.write_text(PROGRAM, encoding="utf-8")
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
         env.pop("PYTHONPATH", None)

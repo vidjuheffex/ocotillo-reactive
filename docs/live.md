@@ -15,6 +15,15 @@ history intact. New top-level state initializes on its first save. Open **λ**
 for build diagnostics or **Restart with fresh state** to try a new initial
 value. Changes to the state engine itself require a restart.
 
+## Edit a stylesheet
+
+Run `uv run ocotillo demos/run.scm cart --dev`, add an item and change the
+heading size in `demos/styles/default.qss`. The host watches files read by
+`qss` in a `styleSheet` property. Saving the file updates the open widgets in
+place and leaves the cart's undo history alone. If a file becomes unreadable,
+the **λ** menu reports the error and the last working stylesheet stays
+visible until the file is readable again. Qt handles QSS syntax diagnostics.
+
 ## Launch your own application
 
 Keep the launcher separate from your UI file. Save the following in

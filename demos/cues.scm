@@ -128,15 +128,18 @@
 
 (define requires-cue (properties (enabled (and cue #t))))
 
-(define-ui
+(application
+  (properties
+    (style "Fusion")
+    (styleSheet (qss "styles/default.qss")))
   (window "Lighting rehearsal"
     (image (stage-image stage-color) (properties (alignment Qt.AlignCenter)))
     (cue-sheet)
     (label (if cue (string-append "CUE " (number->string (+ position 1)) " / "
                                  (number->string (vector-length order))) "Cue sheet")
-      (properties (look "caption")))
+      (properties (class "caption")))
     (label (if cue (vector-ref titles cue) "No cues")
-      (properties (look "heading")))
+      (properties (class "heading")))
     (label (vector-ref current 2))
     (row
       (button "Insert cue" (on clicked () (insert-cue!)))
@@ -153,7 +156,7 @@
     (row
       (button "Play"
         (properties
-          (look "primary")
+          (class "primary")
           (enabled (and cue (not playing?))))
         (on clicked () (set! playing? #t)))
       (button "Pause" (properties (enabled playing?))

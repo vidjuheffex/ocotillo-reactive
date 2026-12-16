@@ -2,6 +2,8 @@
 (define-library (reactive qt live program)
   (export open-program open-panel-program program-name rebuild! watch-paths core-changed? build-error restart)
   (import (scheme base) (ocotillo python)
+          (only (reactive qt stylesheets) current-sheets refresh-sheets!)
+          (only (reactive qt live settings) current-settings)
           (only builtins vars)
           (only pathlib Path)
           (rename (only ocotillo.libraries load) (load load-library))
@@ -13,12 +15,14 @@
           (only traceback print_exception))
   (begin
     (define-record-type program
-      (make-program path core initial roots modules cells cleanup sources pending error)
+      (make-program path core initial roots modules cells cleanup sources pending error sheets missing settings)
       program?
       (path path-of) (core core-of) (initial initial-source) (roots roots-of)
       (modules modules-of set-modules!) (cells cells-of set-cells!)
       (cleanup cleanup-of set-cleanup!) (sources sources-of set-sources!)
-      (pending pending-of set-pending!) (error build-error set-error!))
+      (pending pending-of set-pending!) (error build-error set-error!)
+      (sheets sheets-of set-sheets!) (missing missing-of set-missing!)
+      (settings settings-of))
 
     (define (open-program file . args)
       (let* ((p (open-panel-program file)) (path (path-of p)) (sys (import_module "sys")))
@@ -34,7 +38,7 @@
         (let* ((engine (load-library (list->python-list (list "reactive" "core"))))
                (core engine.__spec__.loader.library.path))
           (make-program path core (.read_bytes core) roots '() (make-dict)
-                        '() (make-dict) '() ""))))
+                        '() (make-dict) '() "" (make-dict) '() (make-dict)))))
 
     (define (restart)
       (let ((sys (import_module "sys")) (os (import_module "os")))
@@ -76,10 +80,13 @@
     (define (watch-paths p)
       (let ((paths '()))
         (for-each (lambda (file)
-                    (let ((parent (str file.parent)))
-                      (unless (member parent paths) (set! paths (cons parent paths)))
-                      (when (.exists file) (set! paths (cons (str file) paths)))))
-                  (cons (core-of p) (source-paths p)))
+                    (let ancestor ((dir file.parent))
+                      (if (or (.is_dir dir) (equal? dir dir.parent))
+                          (unless (member (str dir) paths) (set! paths (cons (str dir) paths)))
+                          (ancestor dir.parent)))
+                    (when (.exists file) (set! paths (cons (str file) paths))))
+                  (append (cons (core-of p) (source-paths p))
+                          (dict-keys (sheets-of p)) (missing-of p)))
         paths))
 
     (define (read-sources paths)
@@ -120,6 +127,7 @@
             (dict-set! (dict-ref cells owner) key cell)
             cell))
         (guard (e (else
+                    (set-missing! p (dict-keys (current-sheets)))
                     (for-each (lambda (stop) (stop)) cleanup)
                     (for-each (lambda (view) (.deleteLater view)) views)
                     (raise e)))
@@ -150,6 +158,8 @@
             (set-modules! p modules)
             (set-sources! p next)
             (set-cleanup! p cleanup)
+            (set-sheets! p (current-sheets))
+            (set-missing! p '())
             (set-pending! p '())
             result))))
 
@@ -161,6 +171,8 @@
         (let ((sources (read-sources (source-paths p))))
           (set-error! p "")
           (if (and (equal? sources (sources-of p)) (null? (pending-of p)))
-              #f
-              (begin (mark-edits! p sources)
-                     (evaluate-revision p sources resolve))))))))
+              (begin (refresh-sheets! (sheets-of p)) #f)
+              (parameterize ((current-sheets (make-dict))
+                             (current-settings (settings-of p)))
+                (mark-edits! p sources)
+                (evaluate-revision p sources resolve))))))))

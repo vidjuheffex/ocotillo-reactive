@@ -80,7 +80,7 @@ With `ocotillo-reactive-qt` installed, save this as `dinner.scm` and run
 (define-reactive guests 0)
 (define-computed places (+ guests 1))
 
-(define-ui
+(application
   (window "Dinner table"
     (label (string-append "Places to set: " (number->string places)))
     (button "Invite a guest"
@@ -100,7 +100,7 @@ follows its own reactive inputs. Give a group a name to reuse it.
 ```scheme
 (define primary
   (properties
-    (look "primary")
+    (class "primary")
     (minimumHeight 32)))
 
 (button "Invite a guest"
@@ -108,8 +108,9 @@ follows its own reactive inputs. Give a group a name to reuse it.
   (on clicked () (set! guests (+ guests 1))))
 ```
 
-The button takes its appearance from `primary` and disables itself at eight
-guests. The [cart](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/cart.scm) uses `(properties primary requires-items)`
+The button has a minimum height of 32 and disables itself at eight
+guests. Its `primary` class only changes its appearance when a
+[stylesheet](controls.md#application-and-stylesheets) targets that class. The [cart](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/cart.scm) uses `(properties primary requires-items)`
 to combine two groups. Use `widget` with a native Qt constructor to
 configure other controls the same way. See [properties and signals](controls.md#widget-properties-and-signals).
 
@@ -125,7 +126,7 @@ of the drag.
 (define-reactive volume 40)
 (define range (properties (maximum 100)))
 
-(define-ui
+(application
   (window "Volume"
     (row
       (slider volume (properties range))
@@ -164,7 +165,7 @@ reactive QDate. Either control updates both, including when you undo a change.
 
 (define-reactive day (QDate 2026 12 16))
 
-(define-ui
+(application
   (window "Pick a date"
     (calendar day (properties (gridVisible #t)))
     (date-edit day)

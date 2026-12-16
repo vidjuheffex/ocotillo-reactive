@@ -6,7 +6,7 @@
 ;;     (on clicked () (refresh!)))
 
 (define-library (reactive qt)
-  (export define-ui present-ui window column row button widget properties style enabled-when
+  (export application present-ui window column row button widget properties qss enabled-when
           define-widget bind-property! with-painter password-field image separator
           group-box grid form stack splitter scroll-area tabs
           ;; BEGIN generated exports
@@ -30,7 +30,9 @@
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
           (only (reactive flow) await)
-          (only ocotillo_reactive_qt stylesheet)
+          (reactive qt stylesheets)
+          (only (reactive qt live settings) scoped-writer)
+          (only types NoneType)
           (only weakref ref)
           (only PySide6.QtGui QPainter QAction QPixmap)
           (only PySide6.QtWidgets
@@ -49,28 +51,11 @@
                 QApplication QHBoxLayout QVBoxLayout QGridLayout QFormLayout
                 QPushButton QGroupBox QStackedWidget QSplitter QScrollArea QTabWidget))
   (begin
-    ;; How the widgets are drawn. Each colour that is used is named here,
-    ;; so the look is the same whether the system's is light or dark.
-    ;;
-    ;; `look` is a property that `style` gives a widget. The button of a
-    ;; dialog that Enter presses is drawn as a primary one.
-    (define theme (stylesheet "widgets.qss"))
-
-    (define styles '(heading caption primary quiet))
-
-    ;; Qt needs an application before the first widget is made, so importing
-    ;; this library makes one, unless the program already has. The one made
-    ;; here has the theme, over Qt's Fusion style, which draws the same on
-    ;; each system. A program's own application is left as the program
-    ;; made it.
-    (define application
+    ;; Widgets need a QApplication even in a panel built without (application ...).
+    ;; Importing the library leaves the platform or host style alone.
+    (define qt-app
       (let ((running (QApplication.instance)))
-        (if (is-a? running QApplication)
-            running
-            (let ((made (QApplication)))
-              (.setStyle made "Fusion")
-              (.setStyleSheet made theme)
-              made))))
+        (if (is-a? running QApplication) running (QApplication))))
 
     ;; What `display` writes for `value`, as the `str` that Qt takes.
     (define (text value)
@@ -148,7 +133,10 @@
     (define (follow! widget read show)
       (let* ((held (ref widget))
              (stop (watch (read) (lambda (value) (show (held) value)))))
-        (.connect widget.destroyed (lambda arguments (stop)))
+        ;; The application survives every view. Its watches are already
+        ;; released by the revision's on-dispose scope.
+        (unless (eq? widget qt-app)
+          (.connect widget.destroyed (lambda arguments (stop))))
         widget))
 
     ;; Reflect the expression into a native widget and route its signal back.
@@ -220,6 +208,26 @@
                 (error "widget: cannot set Qt property" key value)
                 (when (is-a? target QWidget) (repolish! target)))))))
 
+    ;; Once a sheet is installed Qt reports an unnamed proxy style. Remember
+    ;; the underlying style so live edits can remove a later style override.
+    (define initial-style-name (.objectName (.style qt-app)))
+    (define (style-name app)
+      (let ((name (.objectName (.style app))))
+        (if (equal? name "") initial-style-name name)))
+
+    ;; QApplication.setStyle takes a style name but is not a Qt property.
+    (define (application-writer key)
+      (case key
+        ((style)
+         (scoped-writer key qt-app style-name
+           (lambda (app name)
+             (when (is-a? (QApplication.setStyle (str name)) NoneType)
+               (error "application: unknown Qt style" name)))))
+        (else
+         (scoped-writer key qt-app
+           (lambda (app) (.property app (str (symbol->string key))))
+           (property-writer key)))))
+
     ;; Only layout forms route these keys to the layout they created.
     (define (layout-writer key)
       (case key
@@ -235,7 +243,8 @@
     (define (install-property! target writer entry)
       (let ((write! (writer (car entry))) (value (cdr entry)))
         (if (property-binding? value)
-            (follow! target (property-reader value) write!)
+            (let ((read (property-reader value)))
+              (follow! target (if (eq? (car entry) 'styleSheet) (sheet-reader read) read) write!))
             (write! target value))))
 
     ;; Qt disconnects on destruction. A live rebuild can retire a view
@@ -364,6 +373,7 @@
         (define (constructor input children)
           (with-syntax ((arg input) ((child ...) (map child-expression children)))
             (case kind
+              ((application) #'qt-app)
               ((widget) #'arg)
               ((button) #'(make-button arg))
               ((group-box) #'(make-group arg child ...))
@@ -386,19 +396,27 @@
                        (or (eq? kind 'widget)
                            (and (eq? kind 'button) (pair? signals))))
               (syntax-violation kind "expected only bind or on clauses" form))
-            (when (and (eq? kind 'scroll-area) (not (= (length body) 1)))
+            (when (and (memq kind '(application scroll-area)) (not (= (length body) 1)))
               (syntax-violation kind "expected exactly one child" form))
             (with-syntax ((make (constructor input body))
                           (entries props)
-                          (writer (if (memq kind '(column row window form grid group-box))
-                                      #'layout-writer #'property-writer))
+                          (writer (case kind
+                                    ((application) #'application-writer)
+                                    ((column row window form grid group-box) #'layout-writer)
+                                    (else #'property-writer)))
                           ((action ...) (map handler signals))
                           ((expression ...) body))
-              (if (and (eq? kind 'button) (pair? body))
-                  ;; Original (button title body ...) shorthand.
-                  #'(configure! make entries
-                      (list (cons 'clicked (lambda ignored (batch expression ...)))) writer)
-                  #'(configure! make entries (list action ...) writer)))))
+              (cond
+                ((eq? kind 'application)
+                 ;; Configure the singleton before evaluating the window expression.
+                 #'(begin
+                     (configure! make entries (list action ...) writer)
+                     (present! expression ...)))
+                ((and (eq? kind 'button) (pair? body))
+                 ;; Original (button title body ...) shorthand.
+                 #'(configure! make entries
+                     (list (cons 'clicked (lambda ignored (batch expression ...)))) writer))
+                (else #'(configure! make entries (list action ...) writer))))))
         (define (parse input args)
           (syntax-case args (properties quote quasiquote)
             (((properties entry ...) rest ...)
@@ -414,10 +432,11 @@
            (case kind
              ((row) #'make-row) ((column) #'make-column) ((window) #'make-window)
              (else (syntax-violation kind "expected a widget form" form))))
-          ((memq kind '(row column form stack splitter scroll-area tabs)) (parse #'#f (cdr form)))
+          ((memq kind '(application row column form stack splitter scroll-area tabs)) (parse #'#f (cdr form)))
           ((null? (cdr form)) (syntax-violation kind "missing widget argument" form))
           (else (parse (cadr form) (cddr form))))))
 
+    (define-syntax application (widget-transformer 'application))
     (define-syntax widget (widget-transformer 'widget))
     (define-syntax button (widget-transformer 'button))
     (define-syntax column (widget-transformer 'column))
@@ -616,20 +635,7 @@
         ((_ expression widget)
          (enable-by! widget (lambda () expression)))))
 
-    ;; (style name widget) returns the widget, drawn in the style of that
-    ;; name: `heading` or `caption` for a label, `primary` or `quiet` for a
-    ;; button. A style that the widget had before is replaced.
-    ;;
-    ;; Qt works out how a widget is drawn the first time it's needed, so one
-    ;; that has been through that is put through it again.
-    (define (style name widget)
-      (unless (memq name styles)
-        (error "style: not a style of the theme" name))
-      (.setProperty widget "look" (text name))
-      (repolish! widget)
-      widget)
-
-    ;; The title of the program's user interface, once `define-ui` has
+    ;; The title of the program's user interface, once `application` has
     ;; shown it. A dialog has the same title.
     (define title-of-ui "")
 
@@ -638,9 +644,6 @@
     ;; titled `accept` is the one that Enter presses, and it accepts the
     ;; dialog. The one titled `reject`, if that isn't #f, rejects it, as
     ;; closing the dialog does.
-    ;;
-    ;; The dialog is made of the widgets a window is, so it has the theme
-    ;; on every system.
     (define (make-dialog message line accept reject)
       (let* ((dialog (QDialog))
              (layout (QVBoxLayout dialog))
@@ -717,14 +720,14 @@
       (wait-for (lambda () (make-dialog message #f "OK" #f))
                 (lambda (dialog) #t)))
 
-    ;; (define-ui widget) is the program's user interface. It shows the
+    ;; (application widget) is the program's user interface. It shows the
     ;; widget and runs Qt's event loop, and returns when the window is closed.
     (define present-ui
       (make-parameter
         (lambda (widget)
           (.show widget)
-          (.exec application))))
+          (.exec qt-app))))
 
-    (define (define-ui widget)
+    (define (present! widget)
       (set! title-of-ui (.windowTitle widget))
       ((present-ui) widget))))

@@ -22,7 +22,7 @@ With `ocotillo-reactive-qt` installed, either control can update the shared volu
 
 (define-reactive volume 25)
 
-(define-ui
+(application
   (window "Volume"
     (slider volume)
     (spin-box volume)

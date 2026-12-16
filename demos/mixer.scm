@@ -49,10 +49,13 @@
       (minimumHeight 100)
       (styleSheet (string-append "background-color: " hex "; border-radius: 12px;")))))
 
-(define-ui
+(application
+  (properties
+    (style "Fusion")
+    (styleSheet (qss "styles/default.qss")))
   (window "Color mixer"
     (swatch)
-    (column (label "Hex color" (properties (look "caption"))) (hex-editor))
+    (column (label "Hex color" (properties (class "caption"))) (hex-editor))
     (channel "Red" red)
     (channel "Green" green)
     (channel "Blue" blue)

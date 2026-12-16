@@ -136,34 +136,47 @@
 (.click again)
 (test-equal "which a click does" '(10 5 "50") (list count price (.text total-label)))
 
-;; Styles
+;; A plain application leaves the platform's appearance alone.
+(define app (QApplication.instance))
+(test-equal "import doesn't install a theme" "" (.styleSheet app))
+(define presented #f)
+(define name-changes 0)
+(define (capture widget) (set! presented widget))
+(parameterize ((present-ui capture))
+  (application (window "Plain")))
+(test-equal "application presents one window" "Plain" (.windowTitle presented))
+(test-equal "no implicit stylesheet" "" (.styleSheet app))
+(parameterize ((present-ui capture))
+  (application
+    (properties (style "Fusion") (applicationName "Inventory"))
+    (on applicationNameChanged () (set! name-changes (+ 1 name-changes)))
+    (label (.applicationName app))))
+(test-equal "application properties precede child construction" "Inventory" (.text presented))
+(test-equal "explicit Qt style" "fusion" (.objectName (.style app)))
+(.setApplicationName app "Store")
+(test-equal "application signals connect after initial properties" 1 name-changes)
+(test-error "unknown application style" #t
+  (parameterize ((present-ui capture))
+    (application (properties (style "missing-style")) (label "ignored"))))
+
+;; Classes belong to the stylesheet, including names the library has never seen.
+(define-reactive compact? #t)
+(define tagged
+  (label "Total" (properties (class (if compact? "amount compact" "amount")))))
+(define panel
+  (column
+    (properties (styleSheet "QLabel.amount { font-size: 30px; }
+                             QLabel.amount.compact { font-size: 12px; }"))
+    tagged))
 (define (font-size widget)
   (.ensurePolished widget)
   (.pixelSize (QFontInfo (.font widget))))
-;; The colour a button is filled with: that of a point inside its border
-;; and left of its title.
-(define (fill button)
-  (.name (.pixelColor (.toImage (.grab button)) 6 (quotient (.height button) 2))))
-
-(define plain-label (label "plain"))
-(define heading (style 'heading (label total)))
-(test-assert "style returns its widget" (is-a? heading QLabel))
-(test-assert "a heading is written larger than a label"
-  (> (font-size heading) (font-size plain-label)))
-(test-assert "and a caption smaller"
-  (< (font-size (style 'caption (label "caption"))) (font-size plain-label)))
-(style 'caption heading)
-(test-assert "a widget can be given another style"
-  (< (font-size heading) (font-size plain-label)))
-(define plain-button (button "Plain" #f))
-(test-assert "a primary button is filled with a colour of its own"
-  (not (equal? (fill plain-button)
-               (fill (style 'primary (button "Primary" #f))))))
-(test-assert "and so is a quiet one"
-  (not (equal? (fill plain-button)
-               (fill (style 'quiet (button "Quiet" #f))))))
-(test-error "a style the library doesn't have is an error" #t
-  (style 'loud (label "loud")))
+(test-equal "multiple classes select a rule" 12 (font-size tagged))
+(set! compact? #f)
+(test-equal "removing a class repolishes the widget" 30 (font-size tagged))
+(set! compact? #t)
+(test-equal "adding it back restores the rule" 12 (font-size tagged))
+(test-equal "a panel stylesheet stays local" "" (.styleSheet app))
 
 ;; Layout
 (define first-child (label "first"))

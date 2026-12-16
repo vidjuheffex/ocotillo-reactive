@@ -63,7 +63,7 @@ expands into a cell update. Assigning a computed name is a syntax error.
 Each click below reverses one step and updates every dependent control.
 
 ```scheme
-(define quiet (properties (look "quiet")))
+(define quiet (properties (class "quiet")))
 (button "Undo" (properties quiet (enabled can-undo?))
   (on clicked () (undo)))
 ```

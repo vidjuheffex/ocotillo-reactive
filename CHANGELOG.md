@@ -5,6 +5,22 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Qt migration**. Replace `(define-ui widget)` with `(application widget)`.
+  Replace `(style 'primary (button ...))` or `(look "primary")` with
+  `(button "Save" (properties (class "primary")) ...)`. The library no
+  longer installs Fusion or a theme. To keep the previous appearance, copy
+  [the demo stylesheet](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/styles/default.qss)
+  beside the program and use
+  `(application (properties (style "Fusion") (styleSheet (qss "default.qss"))) widget)`.
+
+### Added
+
+- Application properties and signal handlers run their setup before window
+  construction. Load QSS files in order with `qss` on an application or a
+  widget. In development mode, stylesheet edits update the existing widgets.
+
 ## [0.2.1] - 2026-12-16
 
 ### Fixed

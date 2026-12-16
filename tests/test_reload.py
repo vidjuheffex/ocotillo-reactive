@@ -50,6 +50,7 @@ class ReloadTest(unittest.TestCase):
             shutil.copy(ROOT / "pyproject.toml", root)
             program = root / "store.scm"
             shutil.copy(ROOT / "demos/cart.scm", program)
+            shutil.copytree(ROOT / "demos/styles", root / "styles")
             currency = root / "src/ocotillo_reactive/scheme/currency.sld"
             currency.write_text('(define-library (currency) (export prefix) '
                                 '(import (scheme base) (reactive)) '
@@ -101,6 +102,25 @@ class ReloadTest(unittest.TestCase):
             self.assertEqual(label(), "$12.50")
             old = window.centralWidget()
             source = program.read_text()
+            sheet = root / "styles/default.qss"
+            original = sheet.read_text()
+            total = old.findChild(QLabel)
+            self.assertEqual(total.font().pixelSize(), 40)
+            replacement = sheet.with_suffix(".tmp")
+            replacement.write_text(original.replace("40px", "33px"))
+            replacement.replace(sheet)
+            wait_for(lambda: total.font().pixelSize() == 33)
+            self.assertIs(window.centralWidget(), old)
+            self.assertEqual(label(), "$12.50")
+            sheet.unlink()
+            wait_for(lambda: "default.qss" in diagnostic.text())
+            self.assertEqual(total.font().pixelSize(), 33)
+            sheet.write_text(original)
+            wait_for(lambda: total.font().pixelSize() == 40 and button.text() == "λ")
+            self.assertIs(window.centralWidget(), old)
+            click("Undo")
+            self.assertEqual(label(), "$0.00")
+            click("Redo")
             program.write_text("(")
             wait_for(lambda: debounce.isActive())
             self.assertEqual(window.statusBar().currentMessage(), "")
@@ -140,6 +160,46 @@ class ReloadTest(unittest.TestCase):
             click("Live +")
             self.assertEqual(label(), "USD 12.50")
             self.assertEqual(button.text(), "λ")
+            # A rejected revision must not leave its application-wide style
+            # behind. A successful edit can remove the stylesheet altogether.
+            current = window.centralWidget()
+            program.write_text(
+                '(import (scheme base) (reactive qt)) '
+                '(application (properties (styleSheet "QLabel { color: red; }")) '
+                '(error "failed to build window"))'
+            )
+            wait_for(lambda: "failed to build window" in diagnostic.text())
+            self.assertIs(window.centralWidget(), current)
+            self.assertEqual(QApplication.instance().styleSheet(), original)
+            program.write_text(
+                '(import (scheme base) (reactive qt)) '
+                '(application (window "Plain" (label "Default appearance")))'
+            )
+            wait_for(lambda: window.windowTitle() == "Plain")
+            self.assertEqual(QApplication.instance().styleSheet(), "")
+
+            # A file selected after startup also belongs to this live panel.
+            extra = root / "styles/large.qss"
+            extra.write_text("QLabel { font-size: 28px; }")
+            program.write_text("""
+                (import (scheme base) (reactive) (reactive qt))
+                (define-reactive large? #f)
+                (application
+                  (window "Scoped"
+                    (properties (styleSheet (if large? (qss "styles/large.qss") "")))
+                    (label "Measure")
+                    (button "Expand" (on clicked () (set! large? #t)))))
+            """)
+            wait_for(lambda: window.windowTitle() == "Scoped")
+            panel = window.centralWidget()
+            size_label = panel.findChild(QLabel)
+            click("Live Expand")
+            wait_for(lambda: size_label.font().pixelSize() == 28)
+            extra.write_text("QLabel { font-size: 32px; }")
+            wait_for(lambda: size_label.font().pixelSize() == 32)
+            self.assertIs(window.centralWidget(), panel)
+            self.assertEqual(QApplication.instance().styleSheet(), "")
+
             core = root / "src/ocotillo_reactive/scheme/reactive/core.sld"
             core.write_text(core.read_text() + "\n;; edit\n")
             wait_for(lambda: "State engine changed" in diagnostic.text())

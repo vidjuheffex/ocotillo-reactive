@@ -30,7 +30,7 @@
   (.setText (.findChild (dialog) QLineEdit) name)
   (press! "OK"))
 
-;; `define-ui` returns when the window is closed, so the cart is used from
+;; `application` returns when the window is closed, so the cart is used from
 ;; a timer that goes off once Qt's event loop runs. However that ends, the
 ;; windows are closed from a second timer, once Qt has been back to its
 ;; event loop. Qt reports an error in a timer's procedure and goes on, so

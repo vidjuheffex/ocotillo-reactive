@@ -14,6 +14,10 @@ The demo runner accepts `--dev` immediately after the demo name and forwards
 the remaining arguments. Each demo also runs directly, for example
 `uv run ocotillo demos/cues.scm`. Direct launches give the app every argument.
 
+Dinner uses the platform defaults. The cart, mixer and lighting demos opt
+into Fusion and share [default.qss](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/styles/default.qss).
+The embedded mixer keeps its Python host's theme.
+
 ## Color mixer
 
 ![RGB sliders and a preview swatch](mixer.png)

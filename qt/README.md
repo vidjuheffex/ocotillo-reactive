@@ -32,7 +32,7 @@ Each click updates the number of places and enables Undo.
 (define-reactive guests 0)
 (define-computed places (+ guests 1))
 
-(define-ui
+(application
   (window "Dinner table"
     (label (string-append "Places to set: " (number->string places)))
     (button "Invite a guest"
@@ -50,7 +50,7 @@ Pick a date in either control and the other updates immediately.
 
 (define-reactive day (QDate 2026 12 16))
 
-(define-ui
+(application
   (window "Appointment"
     (calendar day (properties (gridVisible #t)))
     (date-edit day)))

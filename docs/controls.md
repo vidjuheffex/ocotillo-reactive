@@ -15,16 +15,16 @@ Layout children come last.
 | `(column [properties] handler ... child ...)` | Arranges widgets from top to bottom. |
 | `(row [properties] handler ... child ...)` | Arranges widgets from left to right. |
 | `(window title [properties] handler ... child ...)` | A column with a title and a margin. |
-| `(style name widget)` | Draws the widget in the style of that name. Use `'heading` or `'caption` for a label, `'primary` or `'quiet` for a button. Another name is an error. |
 | `(enabled-when expression widget)` | Enables the widget while the expression's value isn't `#f`, and disables it while it is. |
-| `(define-ui widget)` | Shows the widget and runs Qt's event loop. It returns when the window is closed. |
+| `(application [properties] handler ... widget)` | Configures Qt, shows one widget and runs the event loop until it exits. |
+| `(qss path ...)` | Reads one or more stylesheet files relative to the calling source file. |
 | `(ask question)` | Shows the question with a line to type on. Returns what was typed, or `#f` if the dialog was cancelled or closed. |
 | `(confirm question)` | Shows the question with Yes and No. Returns `#t` for Yes, and `#f` for No or if the dialog was closed. |
 | `(notify message)` | Shows the message, and returns when it's dismissed. |
 
 A modal dialog blocks clicks in other windows.
 Enter presses its OK or Yes. It has the title of the window that
-`define-ui` showed.
+`application` showed.
 
 A label accepts any expression. Here it follows the current count.
 
@@ -32,10 +32,67 @@ A label accepts any expression. Here it follows the current count.
 (label (string-append "Items: " (number->string count)))
 ```
 
-Importing `(reactive qt)` makes the Qt application, unless the program
-already has one. The library uses Qt’s Fusion style and the bundled
-[widget stylesheet](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/qt/src/ocotillo_reactive_qt/styles/widgets.qss).
-An application created before the import keeps its own theme.
+## Application and stylesheets
+
+Importing `(reactive qt)` creates a `QApplication` if one is needed and leaves
+the Qt platform or host theme alone. A standalone program calls `application`
+once with one window. Its optional properties and handlers are installed
+before the window expression runs. The window title also supplies the title
+of dialogs opened with `ask`, `confirm` and `notify`.
+
+```scheme
+(import (scheme base) (reactive) (reactive qt))
+
+(define-reactive compact? #f)
+
+(application
+  (properties
+    (applicationName "Inventory")
+    (style "Fusion")
+    (styleSheet (qss "base.qss" "inventory.qss")))
+  (window "Inventory"
+    (button "Toggle size"
+      (properties (class (if compact? "primary compact" "primary")))
+      (on clicked () (set! compact? (not compact?))))))
+```
+
+For this example, put a base rule in `base.qss` beside the Scheme file.
+
+```css
+QPushButton.primary { background: #2563eb; color: white; padding: 12px; }
+```
+
+In `inventory.qss`, target buttons with both classes.
+
+```css
+QPushButton.primary.compact { padding: 4px; }
+```
+
+- `style` selects a Qt style by name through `QApplication.setStyle`. Omit it
+  to keep the current style. Fusion is optional.
+- `styleSheet` accepts a QSS string. `qss` reads one or more UTF-8 files in
+  order and joins them with newlines. Relative paths start at the Scheme
+  file containing the `qss` expression. Absolute paths work too.
+- `class` accepts space-separated names. When the value changes, the widget
+  re-evaluates its selectors. The names and their appearance belong to your
+  stylesheet. See the [demo rules](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/styles/default.qss).
+
+Use an application stylesheet for every window and dialog. To style just one
+panel and its descendants, put `styleSheet` on the panel. This also works
+when a Python host owns the application and event loop.
+
+```scheme
+(define (inventory-panel)
+  (column
+    (properties (styleSheet (qss "base.qss" "inventory.qss")))
+    (label "Inventory")
+    (button "Refresh" (properties (class "primary compact"))
+      (on clicked () (refresh!)))))
+```
+
+For embedded applications, return the panel directly. Calling `application`
+configures the process-wide Qt application and normally starts its event loop.
+See [Embedding in Python](embedding.md) and [Live reload](live.md).
 
 ## Widget properties and signals
 
@@ -48,7 +105,7 @@ a reusable group or to configure a widget directly.
 (define-reactive project "Desert Bloom")
 (define primary
   (properties
-    (look "primary")
+    (class "primary")
     (minimumHeight 32)))
 
 (button "Refresh"
@@ -89,8 +146,8 @@ evaluates `(button-defaults size)` once when building the group.
 On `row`, `column`, `window`, `group-box`, `form` and `grid`, `spacing` controls the layout gap and
 `margins` takes one number or a list in left, top, right, bottom order.
 Other properties go through Qt's `setProperty`. Undeclared names create
-dynamic properties, including `class` for application stylesheets and `look`
-for the bundled theme. A rejected write to a declared property raises an error.
+dynamic properties such as `class`. A rejected write to a declared property
+raises an error.
 
 Use `widget` for an existing widget or a native constructor. For example,
 with `(only PySide6.QtWidgets QLineEdit)` imported, this field updates search

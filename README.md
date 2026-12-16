@@ -58,7 +58,7 @@ With `ocotillo-reactive-qt` installed, save this as `dinner.scm` and run
 (define-reactive guests 0)
 (define-computed places (+ guests 1))
 
-(define-ui
+(application
   (window "Dinner table"
     (label (string-append "Places to set: " (number->string places)))
     (button "Invite a guest"
