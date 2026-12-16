@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 
 - Reactive Scheme state, computed values, watchers, undo and redo.
@@ -13,4 +15,5 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/commits/main/
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vidjuheffex/ocotillo-reactive/releases/tag/v0.1.0
