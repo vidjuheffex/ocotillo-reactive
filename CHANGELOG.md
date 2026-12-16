@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Qt signal handlers can use `async` and `await` directly through `(reactive qt)`.
+  Waiting yields to Qt and resumes on the UI thread. The Qt package adds
+  greenlet. Ocotillo 0.14.8 supplies future readiness notifications for both
+  signal handlers and existing background runners.
+
 ## [0.3.0] - 2026-12-16
 
 ### Changed

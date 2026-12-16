@@ -57,7 +57,7 @@ def check_distributions(root):
             run(ocotillo, *args, suite, cwd=consumer)
 
     run("uv", "venv", "--python", sys.executable, root / "venv")
-    install("ocotillo-scheme>=0.14.6")
+    install("ocotillo-scheme>=0.14.8")
     with tarfile.open(DIST / "ocotillo-reactive-scheme.tar.gz") as archive:
         archive.extractall(root, filter="data")
     sources = root / f"ocotillo-reactive-{version}"

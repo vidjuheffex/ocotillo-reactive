@@ -1,36 +1,59 @@
 # Background work
 
-`(reactive qt async)` provides three procedures for running work outside the Qt event loop.
-
-| Procedure | Contract |
-| --- | --- |
-| `(make-background-runner owner)` | Construct on the Qt application thread with a living QObject owner. Creates its Qt timer immediately and registers cleanup with the current `on-dispose` scope. |
-| `(background-close! runner)` | Idempotently close the runner and drop pending delivery. Call on the Qt thread. Owner destruction and construction-scope disposal also close it. |
-| `(await-background runner thunk)` | Flow-only. Start/resume the flow on the Qt thread. Run `thunk` in an independent Ocotillo `(ocotillo futures)` worker and return its single result (including `#f`). Worker exceptions are raised inside the awaiting flow, where `guard` can handle them. |
-
-Only one job may be outstanding per runner. Overlap, use after close, and
-worker-start failures raise inside the flow. The runner can be reused after
-success or failure, including immediately awaiting again in the same flow.
-Completion is polled by a GUI-owned timer, keeping the event loop responsive.
-Flow delivery and its reactive watchers happen exactly once on the Qt thread.
-An unhandled error after delivery follows the [flow error rules](reference.md#threads-and-errors).
-There is no error logging policy in the runner.
-
-Snapshot reactive inputs **before** handing a thunk to the worker. The worker
-must not read or write reactive state or touch widgets, including via captured
-procedures. It may do independent I/O or computation on plain data. Closing a runner drops delivery to the suspended flow. The worker can still finish and have external side effects. Return exactly one value. Use a list or vector for several.
+`(reactive qt)` provides both `async` and `await`. Use them in an ordinary
+signal handler or in a procedure it calls.
 
 ```scheme
-(import (reactive qt async) (reactive qt table))
-;; Construct while building the view, not in the flow's coroutine thread.
-(define runner (make-background-runner panel))
-(define-flow (refresh)
-  (let ((request query))                 ; snapshot reactive input
-    (guard (problem (else (set! status "Could not load")))
-      (set! rows (await-background runner (lambda () (fetch-rows request)))))))
+(import (scheme base) (only (srfi 18) thread-sleep!)
+        (reactive) (reactive qt))
 
-(define sheet
-  (table-view (lambda () rows) car
-    (list (table-column "Name" cadr)
-          (table-column "Size" (lambda (row) (format-size (caddr row))) caddr))))
+(define-reactive status "Ready")
+
+(define (fetch)
+  (thread-sleep! 1)
+  "Loaded")
+
+(define (refresh!)
+  (set! status "Loading…")
+  (let ((pending (async (fetch))))
+    (set! status (await pending))))
+
+(application
+  (column
+    (label status)
+    (button "Refresh" (on clicked () (refresh!)))))
 ```
+
+For synchronous execution, replace the `let` in `refresh!` with
+`(set! status (fetch))`. The imports, signal and reactive bindings stay the same.
+
+`async` runs its body on an Ocotillo worker. Pass plain data into the worker.
+Read reactive inputs before starting it and update widgets or reactive state
+after `await`. If a future is ready, `await` returns immediately. Otherwise
+the current batch flushes and Qt can process more events. Once the future
+is ready, the handler continues on the Qt thread in a fresh batch. A
+surrounding `guard` can handle the original worker exception.
+
+Destroying the signal owner or disposing its live view drops pending delivery.
+The underlying work can still finish and have external side effects. Other
+clicks can start new work while a handler is waiting. Disable the button
+while busy if the application allows only one request at a time.
+
+Outside a Reactive Qt signal handler, waiting for a future uses Ocotillo's
+ordinary blocking `await`. In particular, a wait at application startup can
+delay the first window. Use the `await` provided by `(reactive qt)` for Qt
+handlers. Importing another `await` over that binding can bypass Qt delivery.
+
+## Existing flow programs
+
+`(reactive qt async)` still supports explicit flows. Construct a runner with
+`(make-background-runner owner)` on the Qt application thread. In a flow
+started or resumed on that thread, `(await-background runner work)` accepts
+a thunk or a future. Each runner accepts one outstanding job. Readiness
+notifications queue delivery on the Qt thread. A flow can reuse the runner
+after success or failure.
+
+`(background-close! runner)` drops pending delivery and can be called
+repeatedly. Owner destruction and disposal of the construction scope also
+close the runner. Overlapping jobs and use after close raise inside the
+flow. See [flow error handling](reference.md#threads-and-errors).

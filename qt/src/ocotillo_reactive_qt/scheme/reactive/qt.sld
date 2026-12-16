@@ -20,7 +20,7 @@
           tab-bar table-widget text-browser text-edit time-edit tool-bar tool-box
           tool-button tree-view tree-widget undo-view panel wizard wizard-page
           ;; END generated exports
-          action ask confirm notify)
+          action ask confirm notify async await)
   (import (scheme base)
           (scheme write)
           (only (scheme cxr) caddr cdddr)
@@ -29,7 +29,10 @@
           (only PySide6.QtCore QObject Qt)
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
-          (only (reactive flow) await)
+          (rename (only (reactive flow) await) (await flow-await))
+          (rename (only (ocotillo futures) async await future-on-ready!)
+                  (await future-await))
+          (prefix ocotillo_reactive_qt.handlers qt-)
           (reactive qt stylesheets)
           (only (reactive qt live settings) scoped-writer)
           (only types NoneType)
@@ -253,8 +256,19 @@
       (let ((connection (.connect signal callback)))
         ((on-dispose) (lambda () (QObject.disconnect connection)))))
 
+    ;; PySide chooses signal overloads from the connected procedure's arity.
+    ;; Keep the original argument list and suspend only its body.
     (define (connect! target handler)
-      (connect-signal! (attribute-ref target (car handler)) (cdr handler)))
+      (let ((slot (qt-Handler target (lambda (step) (batch (step))))))
+        ((on-dispose) (lambda () (.close slot)))
+        (connect-signal! (attribute-ref target (car handler)) ((cdr handler) slot))))
+
+    ;; Preserve callback waits in explicit flows. A future suspends only the
+    ;; current signal handler, with ordinary SRFI 290 behavior elsewhere.
+    (define (await value . options)
+      (if (and (procedure? value) (null? options))
+          (flow-await value)
+          (apply qt-wait value future-on-ready! future-await options)))
 
     ;; Qt exposes currentData as read-only. Select the item carrying that
     ;; value, including when the user's model changes after construction.
@@ -272,8 +286,8 @@
           (when (< (.indexOfProperty (.metaObject target) name) 0)
             (error "bind: unknown Qt property" key))
           (when start
-            (connect! target (cons start (lambda args (set! token (list 'gesture)))))
-            (connect! target (cons finish (lambda args (set! token #f)))))
+            (connect-signal! (attribute-ref target start) (lambda args (set! token (list 'gesture))))
+            (connect-signal! (attribute-ref target finish) (lambda args (set! token #f))))
           (bind-property! target read (binding-writer target key) (attribute-ref target signal)
             (lambda (control . args)
               (batch
@@ -359,10 +373,10 @@
             ((tag . rest) (eq? (syntax->datum #'tag) 'bind) (binding-clause part))
             ((_ signal () body more ...)
              (identifier? #'signal)
-             #'(cons 'signal (lambda ignored (batch body more ...))))
+             #'(cons 'signal (lambda (run) (lambda ignored (run (lambda () body more ...))))))
             ((_ signal (arg ...) body more ...)
              (identifier? #'signal)
-             #'(cons 'signal (lambda (arg ...) (batch body more ...) #f)))
+             #'(cons 'signal (lambda (run) (lambda (arg ...) (run (lambda () body more ...)) #f))))
             (_ (syntax-violation kind "expected (on signal (args ...) body ...)" form part))))
         (define (child-expression part)
           (if (memq kind '(tabs form))
@@ -415,7 +429,7 @@
                 ((and (eq? kind 'button) (pair? body))
                  ;; Original (button title body ...) shorthand.
                  #'(configure! make entries
-                     (list (cons 'clicked (lambda ignored (batch expression ...)))) writer))
+                     (list (cons 'clicked (lambda (run) (lambda ignored (run (lambda () expression ...)))))) writer))
                 (else #'(configure! make entries (list action ...) writer))))))
         (define (parse input args)
           (syntax-case args (properties quote quasiquote)
@@ -691,7 +705,7 @@
     ;; The procedure connected to `finished` is what holds the dialog while
     ;; it's open. `deleteLater` has Qt delete it once that has returned.
     (define (wait-for make answer)
-      (await
+      (flow-await
         (lambda (resume)
           (let ((dialog (make)))
             (.connect dialog.finished

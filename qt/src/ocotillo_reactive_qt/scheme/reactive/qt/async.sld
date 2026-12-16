@@ -4,71 +4,58 @@
   (import (scheme base) (ocotillo python)
           (only (reactive) on-dispose)
           (rename (only (reactive flow) await) (await flow-await))
-          (rename (only (ocotillo futures) spawn future-ready? touch)
-                  (spawn future-spawn) (touch future-result))
+          (only (ocotillo futures) spawn future? future-on-ready! touch)
           (only PySide6.QtCore QCoreApplication QThread QTimer))
   (begin
     (define-record-type <background-runner>
-      (%runner timer open job)
+      (%runner app open job)
       runner?
-      (timer runner-timer)
+      (app runner-app)
       (open runner-open? runner-open-set!)
       (job runner-job runner-job-set!))
 
-    ;; No join or cancellation: forget the continuation and let the independent
-    ;; future finish. In particular, a closed runner never resumes a flow.
+    ;; Forget the continuation even if notification is already queued in Qt.
+    ;; Withdrawing a registration never cancels the computation.
     (define (background-close! runner)
-      (when (runner-open? runner)
+      (let ((job (runner-job runner)))
         (runner-open-set! runner #f)
         (runner-job-set! runner #f)
-        (.stop (runner-timer runner))
-        (.deleteLater (runner-timer runner))))
-
-    ;; Capture failure as an outcome procedure, not an exception raised by a
-    ;; Qt timer. Calling the outcome after flow-await raises inside the flow.
-    (define (outcome future)
-      (guard (condition (else (lambda () (raise condition))))
-        (let ((value (future-result future))) (lambda () value))))
-
-    (define (poll! runner)
-      (let ((job (runner-job runner)))
-        (when (and (runner-open? runner) job
-                   (future-ready? (car job)))
-          (.stop (runner-timer runner))
-          (runner-job-set! runner #f)
-          ;; Clear before delivery: the resumed flow may immediately await
-          ;; another job. Never catch errors from resume and settle it twice.
-          ((cdr job) (outcome (car job))))))
+        (when job ((cdr job)))))
 
     (define (make-background-runner owner)
-      (unless (and (equal? (QThread.currentThread) (.thread owner))
-                   (equal? (QThread.currentThread)
-                           (.thread (QCoreApplication.instance))))
-        (error "make-background-runner: construct on the Qt application thread"))
-      (let* ((timer (QTimer owner)) (runner (%runner timer #t #f)))
-        (.setInterval timer 5)
-        (.connect timer.timeout (lambda () (poll! runner)))
-        (.connect owner.destroyed (lambda args (background-close! runner)))
-        ;; Registration must happen now, in the view's construction scope.
-        ((on-dispose) (lambda () (background-close! runner)))
-        runner))
+      (let ((app (QCoreApplication.instance)))
+        (unless (and (equal? (QThread.currentThread) (.thread owner))
+                     (equal? (QThread.currentThread) (.thread app)))
+          (error "make-background-runner: construct on the Qt application thread"))
+        (let ((runner (%runner app #t #f)))
+          (.connect owner.destroyed (lambda args (background-close! runner)))
+          ((on-dispose) (lambda () (background-close! runner)))
+          runner)))
 
-    ;; Flow-only; thunk returns exactly one value, including #f. Only the
-    ;; setup below touches runner/Qt state; the worker executes just thunk.
-    (define (await-background runner thunk)
+    (define (deliver! runner ready)
+      (let ((job (runner-job runner)))
+        (when job
+          ;; A resumed flow may immediately submit its next job. Retrieve
+          ;; inside the flow so its guard sees the original worker exception.
+          (runner-job-set! runner #f)
+          ((car job) (lambda () (touch ready))))))
+
+    (define (await-background runner work)
       ((flow-await
          (lambda (resume)
            (unless (runner-open? runner)
              (error "await-background: runner is closed"))
-           (unless (equal? (QThread.currentThread)
-                           (.thread (runner-timer runner)))
+           (unless (equal? (QThread.currentThread) (.thread (runner-app runner)))
              (error "await-background: start or resume the flow on the Qt thread"))
            (when (runner-job runner)
              (error "await-background: runner already has an outstanding job"))
-           (guard (condition
-                    (else
-                      (runner-job-set! runner #f)
-                      (.stop (runner-timer runner))
-                      (raise condition)))
-             (runner-job-set! runner (cons (future-spawn thunk) resume))
-             (.start (runner-timer runner)))))))))
+           (let ((app (runner-app runner))
+                 (future (if (future? work) work (spawn work))))
+             (define (notify ready)
+               ;; Always queue to the application thread, even for late
+               ;; registration. Only that thread reads or mutates runner state.
+               (QTimer.singleShot 0 app (lambda () (deliver! runner ready))))
+             ;; Registering alone leaves lazy futures dormant. A zero-timeout
+             ;; demand starts them without waiting or bypassing executor bounds.
+             (when (future? work) (touch future 0 (lambda () #f)))
+             (runner-job-set! runner (cons resume (future-on-ready! future notify))))))))))
