@@ -7,7 +7,6 @@ theme:
   custom_dir: web/doc_theme
   static_templates: [404.html]
 extra:
-  package_label: REACTIVE
   ocotillo_url: https://vidjuheffex.github.io/ocotillo/docs/
 plugins:
   - search:

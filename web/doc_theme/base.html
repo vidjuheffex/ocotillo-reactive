@@ -11,12 +11,10 @@
 </head>
 <body class="documentation">
   <header>
-    <h1>
-      <a class="package-brand" href="{{ nav.homepage.url | url }}">
-        <img src="{{ 'assets/logo.png' | url }}" width="448" height="461" alt="Ocotillo">
-        <span>{{ config.extra.package_label }}</span>
-      </a>
-    </h1>
+    <a class="site-logo" href="{{ nav.homepage.url | url }}">
+      <img src="{{ 'assets/logo.png' | url }}" width="448" height="461" alt="Ocotillo">
+    </a>
+    <span class="site-title">{{ config.site_name }}</span>
     <nav class="site-links" aria-label="Site navigation">
       <a href="{{ config.extra.ocotillo_url }}">Ocotillo</a>
       <a href="{{ nav.homepage.url | url }}" aria-current="true">Docs</a>
