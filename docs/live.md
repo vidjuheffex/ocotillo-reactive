@@ -32,9 +32,9 @@ the live scope stop automatically.
 
 ## How the host works
 
-The [Scheme live host](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/src/ocotillo_reactive/scheme/reactive/qt/live.sld)
+The [Scheme live host](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/qt/src/ocotillo_reactive_qt/scheme/reactive/qt/live.sld)
 owns the file watcher, event timers, development menu, animated indicator, and
-window replacement. The [Scheme reload loop](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/src/ocotillo_reactive/scheme/reactive/qt/live/program.sld)
+window replacement. The [Scheme reload loop](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/qt/src/ocotillo_reactive_qt/scheme/reactive/qt/live/program.sld)
 calls Ocotillo’s session API and the Python import machinery through Scheme
 interop. It uses Ocotillo’s import metadata to reload dependencies in order.
 The live launcher searches the package’s `dev-libs` directory first. Its

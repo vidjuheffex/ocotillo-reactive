@@ -46,6 +46,7 @@ class ReloadTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             shutil.copytree(ROOT / "src", root / "src")
+            shutil.copytree(ROOT / "qt/src", root / "qt/src")
             shutil.copy(ROOT / "pyproject.toml", root)
             program = root / "store.scm"
             shutil.copy(ROOT / "demos/cart.scm", program)
@@ -131,7 +132,7 @@ class ReloadTest(unittest.TestCase):
             click("Undo")
             self.assertEqual(label(), "USD 0.00")
 
-            qt = root / "src/ocotillo_reactive/scheme/reactive/qt.sld"
+            qt = root / "qt/src/ocotillo_reactive_qt/scheme/reactive/qt.sld"
             qt.write_text(qt.read_text().replace('(QPushButton (text title))',
                           '(QPushButton (text (string-append "Live " title)))'))
             wait_for(lambda: any(b.text() == "Live +" for b in

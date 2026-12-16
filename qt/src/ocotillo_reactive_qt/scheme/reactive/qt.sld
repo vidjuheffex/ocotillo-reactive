@@ -30,7 +30,7 @@
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
           (only (reactive flow) await)
-          (only ocotillo_reactive stylesheet)
+          (only ocotillo_reactive_qt stylesheet)
           (only weakref ref)
           (only PySide6.QtGui QPainter QAction QPixmap)
           (only PySide6.QtWidgets

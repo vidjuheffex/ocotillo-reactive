@@ -5,6 +5,21 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Qt users upgrading from 0.1.0** should replace the `ocotillo-reactive`
+  dependency with `ocotillo-reactive-qt`. Existing Scheme imports stay the same.
+- `ocotillo-reactive` now provides state, computed values, watchers, undo and
+  flows without installing PySide6.
+
+### Added
+
+- `uv add ocotillo-reactive-qt` installs native Qt widgets, live reload,
+  PySide6 Essentials and the matching version of the reactive core.
+- The attached `ocotillo-reactive-scheme.tar.gz` contains the four Scheme
+  libraries, the license and standalone instructions. See the
+  [Scheme requirements](https://vidjuheffex.github.io/ocotillo-reactive/standalone/).
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

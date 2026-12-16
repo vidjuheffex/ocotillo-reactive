@@ -8,6 +8,7 @@
           (only ocotillo Session)
           (only ocotillo.lang.module IMPORT_SETS)
           (only ocotillo_reactive configure_live)
+          (only ocotillo_reactive_qt LIBRARY_DIR)
           (only importlib import_module reload)
           (only traceback print_exception))
   (begin
@@ -27,7 +28,7 @@
 
     (define (open-panel-program file)
       (let* ((path (.resolve (Path (str file))))
-             (settings (configure_live path))
+             (settings (configure_live path LIBRARY_DIR))
              (roots (tuple->list settings.library_path)))
         (load-library (list->python-list (list "reactive" "qt")))
         (let* ((engine (load-library (list->python-list (list "reactive" "core"))))

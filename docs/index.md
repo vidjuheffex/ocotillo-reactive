@@ -1,10 +1,21 @@
 # Ocotillo Reactive
 
-Build native Qt applications in [Ocotillo Scheme](https://vidjuheffex.github.io/ocotillo/docs/).
-A reactive variable can drive several widgets. Edit any of them and the others
-follow. The widgets are ordinary PySide6 objects, so you can still call Qt methods.
+Use reactive variables, computed values, undo and flows in
+[Ocotillo Scheme](https://vidjuheffex.github.io/ocotillo/docs/).
+The same state can drive native Qt widgets.
+
+| What you need | How to get it |
+| --- | --- |
+| State and flows | `uv add ocotillo-reactive` |
+| State, flows and Qt | `uv add ocotillo-reactive-qt` |
+| Scheme source files | [Standalone Scheme](standalone.md) |
+
+Moving a Qt app from 0.1.0? [Switch the package dependency](getting-started.md#upgrade-a-qt-project-from-010)
+and keep your Scheme imports.
 
 ## One value, two controls
+
+With `ocotillo-reactive-qt` installed, either control can update the shared volume.
 
 ```scheme
 (import (scheme base) (reactive) (reactive qt))

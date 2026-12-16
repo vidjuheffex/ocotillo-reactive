@@ -1,15 +1,57 @@
 # Getting started
 
-Use Python 3.12, 3.13 or 3.14 with uv. The package installs Ocotillo and
-PySide6 Essentials and registers its Scheme libraries.
+Use Python 3.12, 3.13 or 3.14 with uv. Both packages install Ocotillo and
+register their Scheme libraries automatically.
 
-## Installation
+## Choose a package
 
-In your uv project, install the package from PyPI.
+For state, computed values, undo and flows without Qt, install the core.
 
 ```sh
 uv add ocotillo-reactive
 ```
+
+For native Qt widgets, install the Qt package. It includes the matching core
+as a dependency and installs PySide6 Essentials.
+
+```sh
+uv add ocotillo-reactive-qt
+```
+
+To use the Scheme files directly, see [Standalone Scheme](standalone.md).
+
+### Upgrade a Qt project from 0.1.0
+
+Replace the old dependency so its version constraint doesn't prevent the
+upgrade. Your Scheme imports and widget code stay the same.
+
+```sh
+uv remove ocotillo-reactive
+uv add ocotillo-reactive-qt
+```
+
+## Try the core
+
+Save this as `total.scm` and run `uv run ocotillo total.scm`. It works with
+either package.
+
+```scheme
+(import (scheme base) (scheme write) (reactive))
+
+(define-reactive quantity 3)
+(define-computed total (* 10 quantity))
+(define stop! (watch total (lambda (value) (display value) (newline))))
+
+(set! quantity 5)
+(undo)
+(stop!)
+```
+
+The watcher prints 30 immediately, 50 after the assignment and 30 after undo.
+
+See [State and flows](reference.md) for more on dependencies, batching and undo.
+
+## Run the demos
 
 To run the examples from a checkout, use the following commands.
 
@@ -20,13 +62,17 @@ uv sync --locked
 uv run ocotillo demos/run.scm dinner
 ```
 
-To add the checkout to another uv project, run `uv add ../ocotillo-reactive`
-from that project's directory. Adjust the path if the projects are in different
-directories.
+The checkout installs the Qt package for development. To use both local
+packages in a separate project, add both paths together.
 
-## Write your first application
+```sh
+uv add ../ocotillo-reactive ../ocotillo-reactive/qt
+```
 
-Save this as `dinner.scm` and run `uv run ocotillo dinner.scm`.
+## Write your first Qt application
+
+With `ocotillo-reactive-qt` installed, save this as `dinner.scm` and run
+`uv run ocotillo dinner.scm`.
 
 ```scheme
 (import (scheme base) (reactive) (reactive qt))

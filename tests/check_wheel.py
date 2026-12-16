@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import ocotillo_reactive_qt as qt
+
 import ocotillo_reactive as reactive
 
 PROGRAM = """
@@ -24,14 +26,20 @@ PROGRAM = """
 
 def main():
     """Verify packaged resources and discover Scheme libraries via the console script."""
-    if reactive.PACKAGE_DIR.is_relative_to(Path(__file__).resolve().parents[1] / "src"):
+    if any(
+        module.PACKAGE_DIR.is_relative_to(Path(__file__).resolve().parents[1])
+        for module in (reactive, qt)
+    ):
         raise RuntimeError("Expected a wheel installation, found the source tree")
     for name in ("widgets.qss", "development.qss"):
-        if not reactive.stylesheet(name).strip():
+        if not qt.stylesheet(name).strip():
             raise RuntimeError(f"Empty stylesheet {name}")
-    for name in ("dev-libs/reactive.sld", "live_overlay.py"):
-        if not (reactive.PACKAGE_DIR / name).is_file():
-            raise FileNotFoundError(name)
+    for path in (
+        reactive.PACKAGE_DIR / "dev-libs/reactive.sld",
+        qt.PACKAGE_DIR / "live_overlay.py",
+    ):
+        if not path.is_file():
+            raise FileNotFoundError(path)
 
     with TemporaryDirectory() as directory:
         program = Path(directory) / "consumer.scm"

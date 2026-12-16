@@ -9,14 +9,15 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QTabWidget
 
 from ocotillo_reactive import LIBRARY_DIR, configure_live
+from ocotillo_reactive_qt import LIBRARY_DIR as QT_LIBRARY_DIR
 
 
 def panel_session(source, dev=False):
     """Locate Scheme libraries beside the panel and in the installed package."""
     if dev:
-        configure_live(source)
+        configure_live(source, QT_LIBRARY_DIR)
     else:
-        ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR])
+        ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR, QT_LIBRARY_DIR])
     return ocotillo.Session()
 
 

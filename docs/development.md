@@ -7,10 +7,17 @@ Use Python 3.12, 3.13 or 3.14 and uv. From the repository root, run
 To run a single suite, use a command like
 `QT_QPA_PLATFORM=offscreen uv run --locked ocotillo tests/test_qt.scm`.
 
-CI also builds the source distribution and wheel with `uv build`. It installs
-the wheel in a separate environment, makes its libraries read-only and runs
-`tests/check_wheel.py` with that environment's Python. This checks library
-discovery and Qt bindings outside the checkout.
+Run `make dist` to build a wheel and source distribution for each package
+under `dist/core` and `dist/qt`, plus `dist/ocotillo-reactive-scheme.tar.gz`.
+`make check-wheel` builds these files and tests them outside the checkout.
+It exercises the extracted Scheme sources and the core wheel without
+PySide6, then installs the Qt wheel and tests widgets and undo with
+read-only libraries.
+
+The repository is a uv workspace. The root project supplies the core.
+The `qt/` member depends on that exact version of the core. It belongs
+to the root development group so `uv run` can launch demos directly.
+Use `uv run --isolated --no-dev ocotillo tests/test_reactive.scm` for a core-only run.
 
 ## Regenerate widget constructors
 
@@ -23,7 +30,7 @@ uv run --locked python tools/generate_widgets.py
 uv run --locked python tools/generate_widgets.py --check
 ```
 
-Review the generated section in `scheme/reactive/qt.sld` and the
+Review the generated section in `qt/src/ocotillo_reactive_qt/scheme/reactive/qt.sld` and the
 [widget catalog](widgets.md) together. Applications load the checked-in
 Scheme definitions directly. The test suite checks for stale files and
 instantiates each documented constructor.
@@ -40,11 +47,11 @@ matrix, documentation build and wheel check pass.
 Enable GitHub Pages with GitHub Actions as the source and create the GitHub
 environment `pypi`. In the [PyPI publishing settings](https://pypi.org/manage/account/publishing/),
 register a [pending trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
-for the first release.
+for each project before its first release.
 
 | Field | Value |
 | --- | --- |
-| Project | `ocotillo-reactive` |
+| Projects | `ocotillo-reactive` and `ocotillo-reactive-qt` |
 | Owner | `vidjuheffex` |
 | Repository | `ocotillo-reactive` |
 | Workflow | `release.yml` |
@@ -62,11 +69,12 @@ make release-patch ARGS=--dry-run
 ```
 
 Use `make release-patch`, `make release-minor` or `make release-major` to
-update `pyproject.toml` and `uv.lock`, date the changelog entry, commit, tag
+update both project versions, the Qt dependency pin and `uv.lock`, date the changelog entry, commit, tag
 and push `main` and the tag together. Use `ARGS=--no-push` to keep the commit
-and tag local. The first release alone uses `make release-initial` to tag
-the version already in `pyproject.toml`.
+and tag local.
 
 A pushed `vX.Y.Z` tag triggers the release workflow. It verifies the tag,
-changelog and built wheel, runs tests, creates a GitHub Release with the
-changelog notes and publishes the distributions to PyPI using trusted publishing.
+changelog and packages, runs tests and creates a GitHub Release with the
+changelog notes and standalone Scheme archive. Separate trusted publishing
+jobs upload the core and then Qt. A failed upload can be retried without
+changing the tag.

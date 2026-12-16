@@ -1,6 +1,6 @@
 # Qt controls and bindings
 
-`(reactive qt)` is in `src/ocotillo_reactive/scheme/reactive/qt.sld`.
+`(reactive qt)` is in `qt/src/ocotillo_reactive_qt/scheme/reactive/qt.sld`.
 The widget forms return native PySide6 widgets. Each accepts an optional
 `(properties ...)` block followed by `(bind ...)` clauses and `(on ...)` handlers.
 Layout children come last.
@@ -34,7 +34,7 @@ A label accepts any expression. Here it follows the current count.
 
 Importing `(reactive qt)` makes the Qt application, unless the program
 already has one. The library uses Qt’s Fusion style and the bundled
-[widget stylesheet](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/src/ocotillo_reactive/styles/widgets.qss).
+[widget stylesheet](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/qt/src/ocotillo_reactive_qt/styles/widgets.qss).
 An application created before the import keeps its own theme.
 
 ## Widget properties and signals

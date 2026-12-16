@@ -1,14 +1,13 @@
 [project]
 name = "ocotillo-reactive"
 version = "0.1.0"
-description = "Reactive state, flows and Qt Widgets for Ocotillo Scheme"
+description = "Reactive state, computed values, undo and flows for Ocotillo Scheme"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "ocotillo-scheme>=0.14.6",
-    "pyside6-essentials>=6.10",
 ]
 
 [project.entry-points."ocotillo.library_sources"]
@@ -16,7 +15,17 @@ reactive = "ocotillo_reactive.scheme"
 
 # Where Ocotillo looks for the libraries.
 [tool.ocotillo]
-library-path = ["src/ocotillo_reactive/scheme", "demos"]
+library-path = ["src/ocotillo_reactive/scheme", "qt/src/ocotillo_reactive_qt/scheme", "demos"]
+
+[tool.uv.workspace]
+members = ["qt"]
+
+[tool.uv.sources]
+ocotillo-reactive = { workspace = true }
+ocotillo-reactive-qt = { workspace = true }
+
+[dependency-groups]
+dev = ["ocotillo-reactive-qt"]
 
 [project.urls]
 Documentation = "https://vidjuheffex.github.io/ocotillo-reactive/"

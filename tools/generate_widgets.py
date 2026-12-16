@@ -11,7 +11,7 @@ from PySide6 import QtWidgets
 from PySide6.QtCore import QMetaMethod
 
 ROOT = Path(__file__).resolve().parents[1]
-LIBRARY = ROOT / "src/ocotillo_reactive/scheme/reactive/qt.sld"
+LIBRARY = ROOT / "qt/src/ocotillo_reactive_qt/scheme/reactive/qt.sld"
 CATALOG = ROOT / "docs/widgets.md"
 
 # These constructors have their own child grammar, click shorthand, or model.

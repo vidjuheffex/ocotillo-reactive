@@ -2,6 +2,12 @@ version = 1
 revision = 3
 requires-python = ">=3.12, <3.15"
 
+[manifest]
+members = [
+    "ocotillo-reactive",
+    "ocotillo-reactive-qt",
+]
+
 [[package]]
 name = "idna"
 version = "3.22"
@@ -17,12 +23,31 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "ocotillo-scheme" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "ocotillo-reactive-qt" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "ocotillo-scheme", specifier = ">=0.14.6" }]
+
+[package.metadata.requires-dev]
+dev = [{ name = "ocotillo-reactive-qt", editable = "qt" }]
+
+[[package]]
+name = "ocotillo-reactive-qt"
+version = "0.1.0"
+source = { editable = "qt" }
+dependencies = [
+    { name = "ocotillo-reactive" },
     { name = "pyside6-essentials" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "ocotillo-scheme", specifier = ">=0.14.6" },
+    { name = "ocotillo-reactive", editable = "." },
     { name = "pyside6-essentials", specifier = ">=6.10" },
 ]
 

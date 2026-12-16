@@ -12,11 +12,11 @@ docs:
 release-initial release-patch release-minor release-major:
 	uv run --locked python tools/release_reactive.py --$(@:release-%=%) $(ARGS)
 
-.PHONY: check-wheel
-check-wheel:
-	@set -e; venv=$$(mktemp -d); \
-	trap 'chmod -R u+w "$$venv" && rm -rf "$$venv"' EXIT; \
-	uv venv "$$venv"; \
-	uv pip install --link-mode copy --python "$$venv/bin/python" dist/*.whl; \
-	chmod -R a-w "$$venv/lib"; \
-	"$$venv/bin/python" tests/check_wheel.py
+.PHONY: dist check-wheel
+dist:
+	uv build --package ocotillo-reactive --out-dir "$(CURDIR)/dist/core"
+	uv build --package ocotillo-reactive-qt --out-dir "$(CURDIR)/dist/qt"
+	uv run --locked python tools/scheme_archive.py
+
+check-wheel: dist
+	uv run --locked python tests/check_distributions.py

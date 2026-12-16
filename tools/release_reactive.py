@@ -11,7 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/vidjuheffex/ocotillo-reactive"
 CHANGELOG = ROOT / "CHANGELOG.md"
-RELEASE = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", re.M)
+CORE = ROOT / "pyproject.toml"
+QT = ROOT / "qt/pyproject.toml"
+RELEASE = re.compile(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", re.MULTILINE)
 
 
 def git(*args):
@@ -25,7 +27,7 @@ def section(text, title):
         rf"^## \[{re.escape(title)}\](?: - \d{{4}}-\d{{2}}-\d{{2}})?\n"
         r"(.*?)(?=^## \[|^\[Unreleased\]:)",
         text,
-        re.M | re.S,
+        re.MULTILINE | re.DOTALL,
     )
     if not match or not match[1].strip():
         raise SystemExit(f"Missing or empty changelog entry for {title}")
@@ -61,8 +63,47 @@ def promote(text, latest, version):
         f"[Unreleased]: {REPO}/compare/v{version}...HEAD\n[{version}]: {REPO}/{url}",
         text,
         count=1,
-        flags=re.M,
+        flags=re.MULTILINE,
     )
+
+
+def workspace_version(core, qt):
+    """Check that both projects and the Qt dependency pin agree."""
+    current = tomllib.loads(core)["project"]["version"]
+    widgets = tomllib.loads(qt)["project"]
+    if not re.fullmatch(r"\d+\.\d+\.\d+", current):
+        raise SystemExit("Expected a three-part project version")
+    if (
+        widgets["version"] != current
+        or f"ocotillo-reactive=={current}" not in widgets["dependencies"]
+    ):
+        raise SystemExit(
+            "The two project versions and the Qt dependency pin must agree"
+        )
+    return current
+
+
+def update_versions(current, version, dry_run):
+    """Update both manifests together so uv always resolves a matching pair."""
+    core, qt = CORE.read_text(), QT.read_text()
+    old = f'version = "{current}"'
+    new = f'version = "{version}"'
+    next_core = core.replace(old, new, 1)
+    next_qt = qt.replace(old, new, 1).replace(
+        f"ocotillo-reactive=={current}", f"ocotillo-reactive=={version}", 1
+    )
+    if workspace_version(next_core, next_qt) != version:
+        raise SystemExit("Could not update the workspace version")
+    if dry_run:
+        return
+    try:
+        CORE.write_text(next_core)
+        QT.write_text(next_qt)
+        subprocess.run(["uv", "lock"], cwd=ROOT, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        CORE.write_text(core)
+        QT.write_text(qt)
+        raise
 
 
 def main():
@@ -71,15 +112,18 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     for part in ("initial", "patch", "minor", "major"):
         action.add_argument(f"--{part}", dest="part", action="store_const", const=part)
-    action.add_argument("--notes", metavar="TAG", help="Print notes for the current tag")
-    parser.add_argument("--dry-run", action="store_true", help="Preview without writing")
-    parser.add_argument("--no-push", action="store_true", help="Keep commit and tag local")
+    action.add_argument(
+        "--notes", metavar="TAG", help="Print notes for the current tag"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Preview without writing"
+    )
+    parser.add_argument(
+        "--no-push", action="store_true", help="Keep commit and tag local"
+    )
     args = parser.parse_args()
 
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    current = project["version"]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", current):
-        parser.error("Expected a three-part project version")
+    current = workspace_version(CORE.read_text(), QT.read_text())
     text = CHANGELOG.read_text(encoding="utf-8")
     match = RELEASE.search(text)
     latest = match[1] if match else None
@@ -94,7 +138,10 @@ def main():
     if git("status", "--porcelain"):
         if not args.dry_run:
             parser.error("Commit outstanding changes before releasing")
-        print("Preview only. Commit outstanding changes before releasing.", file=sys.stderr)
+        print(
+            "Preview only. Commit outstanding changes before releasing.",
+            file=sys.stderr,
+        )
     version = next_version(current, latest, args.part)
     tag = f"v{version}"
     if git("tag", "--list", tag):
@@ -104,13 +151,13 @@ def main():
     if section(updated, version) != notes or f"[{version}]: " not in updated:
         parser.error("Check the changelog format")
     print(f"{tag}\n\n{notes}")
+    if current != version:
+        update_versions(current, version, args.dry_run)
     if args.dry_run:
         return
 
-    if current != version:
-        subprocess.run(["uv", "version", "--no-sync", version], cwd=ROOT, check=True)
     CHANGELOG.write_text(updated, encoding="utf-8")
-    git("add", "CHANGELOG.md", "pyproject.toml", "uv.lock")
+    git("add", "CHANGELOG.md", "pyproject.toml", "qt/pyproject.toml", "uv.lock")
     git("commit", "-m", version)
     git("tag", tag)
     if not args.no_push:

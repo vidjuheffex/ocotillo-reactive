@@ -1,23 +1,56 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/vidjuheffex/ocotillo-reactive/main/docs/assets/logo-dark.png">
     <img alt="Ocotillo" width="160" src="https://raw.githubusercontent.com/vidjuheffex/ocotillo-reactive/main/docs/assets/logo.png">
   </picture>
-  REACTIVE
-</h1>
+</p>
 
-Build native Qt applications in [Ocotillo Scheme](https://github.com/vidjuheffex/ocotillo).
-Bind widgets to Scheme variables, derive values and undo edits.
+# Ocotillo Reactive
+
+Reactive variables, computed values, undo and flows for
+[Ocotillo Scheme](https://github.com/vidjuheffex/ocotillo).
+Add native Qt widgets when you need a desktop interface.
 
 [Documentation](https://vidjuheffex.github.io/ocotillo-reactive/) ·
 [Examples](https://github.com/vidjuheffex/ocotillo-reactive/tree/main/demos) ·
 [Apache 2.0](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/LICENSE)
 
-## Try it
+## Choose a package
 
-With Python 3.12–3.14, run `uv add ocotillo-reactive` in your project.
-Save this as `dinner.scm` and run `uv run ocotillo dinner.scm`.
-Each click updates the number of places and enables Undo.
+With Python 3.12–3.14, run one of these commands in your project.
+
+| To use | Install |
+| --- | --- |
+| State and flows without Qt | `uv add ocotillo-reactive` |
+| State, flows and native Qt widgets | `uv add ocotillo-reactive-qt` |
+
+**Upgrading a Qt project from 0.1.0?** Replace `ocotillo-reactive` with
+`ocotillo-reactive-qt` in your dependencies. Your Scheme imports stay the same.
+
+For other Scheme implementations, see the
+[standalone source archive and requirements](https://vidjuheffex.github.io/ocotillo-reactive/standalone/).
+
+## Watch a computed value
+
+Save this as `total.scm` and run `uv run ocotillo total.scm`.
+The watcher prints 30, 50 and 30 again after undo.
+
+```scheme
+(import (scheme base) (scheme write) (reactive))
+
+(define-reactive quantity 3)
+(define-computed total (* 10 quantity))
+(define stop! (watch total (lambda (value) (display value) (newline))))
+
+(set! quantity 5)
+(undo)
+(stop!)
+```
+
+## Build a Qt interface
+
+With `ocotillo-reactive-qt` installed, save this as `dinner.scm` and run
+`uv run ocotillo dinner.scm`. Each click updates the number of places and enables Undo.
 
 ```scheme
 (import (scheme base) (reactive) (reactive qt))
@@ -32,21 +65,6 @@ Each click updates the number of places and enables Undo.
       (on clicked () (set! guests (+ guests 1))))
     (button "Undo" (properties (enabled can-undo?))
       (on clicked () (undo)))))
-```
-
-## Share a value between controls
-
-Pick a date in either control and the other updates immediately.
-
-```scheme
-(import (scheme base) (reactive) (reactive qt) (only PySide6.QtCore QDate))
-
-(define-reactive day (QDate 2026 12 16))
-
-(define-ui
-  (window "Appointment"
-    (calendar day (properties (gridVisible #t)))
-    (date-edit day)))
 ```
 
 See [Getting started](https://vidjuheffex.github.io/ocotillo-reactive/getting-started/)
