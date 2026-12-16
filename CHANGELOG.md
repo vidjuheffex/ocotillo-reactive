@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Changed
 
 - **Qt users upgrading from 0.1.0** should replace the `ocotillo-reactive`
@@ -30,5 +32,6 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vidjuheffex/ocotillo-reactive/releases/tag/v0.1.0
