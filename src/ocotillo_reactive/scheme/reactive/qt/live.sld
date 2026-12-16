@@ -1,8 +1,9 @@
 ;; The Qt host owns its window, file events, timers and presentation.
 (define-library (reactive qt live)
   (export launch open-live-window watch-factory!)
-  (import (scheme base) (scheme python)
+  (import (scheme base) (ocotillo python)
           (only ocotillo_reactive stylesheet)
+          (only ocotillo_reactive.live_overlay DevToolsAnchor)
           (reactive qt live program)
           (only PySide6.QtCore Qt QTimer QFileSystemWatcher QRectF)
           (only PySide6.QtGui QPixmap QColor QBrush QPen QConicalGradient QPainter)
@@ -104,10 +105,13 @@
         (.addAction menu "Restart with fresh state"
           (lambda args (guard (e (else (report (str e)))) (restart))))
         (.setMenu button menu)
+        ;; Parent the control to the persistent top-level host, not the
+        ;; replaceable panel. DevToolsAnchor follows the central widget's
+        ;; geometry while keeping the overlay above hosted content.
+        (.setParent button window)
+        (attribute-set! window "_devToolsAnchor" (DevToolsAnchor window button))
         (.setSizeGripEnabled status #f)
-        (.setContentsMargins status 4 0 8 4)
         (.setObjectName status "devStatus")
-        (.addPermanentWidget status button)
         (.setObjectName timer "liveDebounce")
         (.setSingleShot timer #t)
         (.setInterval timer 150)

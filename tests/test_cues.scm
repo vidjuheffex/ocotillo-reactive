@@ -1,4 +1,4 @@
-(import (scheme base) (scheme load) (scheme process-context) (scheme python)
+(import (scheme base) (scheme load) (scheme process-context) (ocotillo python)
         (srfi 64) (reactive) (reactive qt)
         (only PySide6.QtWidgets QTableView QPushButton))
 (test-begin "cue sheet")

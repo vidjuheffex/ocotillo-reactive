@@ -1,0 +1,131 @@
+# Getting started
+
+Use Python 3.12, 3.13 or 3.14 with uv. The package installs Ocotillo and
+PySide6 Essentials and registers its Scheme libraries.
+
+## Installation
+
+In your uv project, install the package from PyPI.
+
+```sh
+uv add ocotillo-reactive
+```
+
+To run the examples from a checkout, use the following commands.
+
+```sh
+git clone https://github.com/vidjuheffex/ocotillo-reactive.git
+cd ocotillo-reactive
+uv sync --locked
+uv run ocotillo demos/run.scm dinner
+```
+
+To add the checkout to another uv project, run `uv add ../ocotillo-reactive`
+from that project's directory. Adjust the path if the projects are in different
+directories.
+
+## Write your first application
+
+Save this as `dinner.scm` and run `uv run ocotillo dinner.scm`.
+
+```scheme
+(import (scheme base) (reactive) (reactive qt))
+
+(define-reactive guests 0)
+(define-computed places (+ guests 1))
+
+(define-ui
+  (window "Dinner table"
+    (label (string-append "Places to set: " (number->string places)))
+    (button "Invite a guest"
+      (on clicked () (set! guests (+ guests 1))))
+    (button "Undo" (properties (enabled can-undo?))
+      (on clicked () (undo)))))
+```
+
+Invite two guests and click Undo. The label follows `places` and the button
+follows `can-undo?`. A button handler batches its assignments into one undo step.
+
+## Widget properties and signals
+
+Use `properties` to set Qt properties on any widget or layout. Each value
+follows its own reactive inputs. Give a group a name to reuse it.
+
+```scheme
+(define primary
+  (properties
+    (look "primary")
+    (minimumHeight 32)))
+
+(button "Invite a guest"
+  (properties primary (enabled (< guests 8)))
+  (on clicked () (set! guests (+ guests 1))))
+```
+
+The button takes its appearance from `primary` and disables itself at eight
+guests. The [cart](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/cart.scm) uses `(properties primary requires-items)`
+to combine two groups. Use `widget` with a native Qt constructor to
+configure other controls the same way. See [properties and signals](controls.md#widget-properties-and-signals).
+
+## Bind controls to state
+
+A slider, spin box and progress bar can share one value. Dragging updates
+the other controls immediately. Undo restores the value from the beginning
+of the drag.
+
+```scheme
+(import (scheme base) (reactive) (reactive qt))
+
+(define-reactive volume 40)
+(define range (properties (maximum 100)))
+
+(define-ui
+  (window "Volume"
+    (row
+      (slider volume (properties range))
+      (spin-box volume (properties range)))
+    (progress-bar volume)
+    (button "Undo" (properties (enabled can-undo?))
+      (on clicked () (undo)))))
+```
+
+Override a control's binding without repeating the state argument.
+The [mixer's hex editor](https://github.com/vidjuheffex/ocotillo-reactive/blob/main/demos/mixer.scm) uses `editingFinished` so you can
+type a partial color before committing it.
+
+```scheme
+(define-reactive name "")
+(text-field name (bind text editingFinished))
+
+;; Keep live updates and undo individual changes.
+(slider volume (bind value valueChanged (group #f)))
+
+;; Store the selected ID even if the labels or their order change.
+(define-reactive project 42)
+(combo-box '(("Desert" . 42) ("Forest" . 85)) project
+  (bind currentData currentIndexChanged))
+```
+
+## Choose a Qt widget
+
+The [widget catalog](widgets.md) lists constructor signatures, native
+Qt types and default bindings. A calendar and a date editor can share one
+reactive QDate. Either control updates both, including when you undo a change.
+
+```scheme
+(import (scheme base) (reactive) (reactive qt)
+        (only PySide6.QtCore QDate))
+
+(define-reactive day (QDate 2026 12 16))
+
+(define-ui
+  (window "Pick a date"
+    (calendar day (properties (gridVisible #t)))
+    (date-edit day)
+    (button "Undo" (properties (enabled can-undo?))
+      (on clicked () (undo)))))
+```
+
+For application-specific controls, use
+[`define-widget`](controls.md#define-a-binding) to declare a native
+constructor, property defaults and signal bindings.

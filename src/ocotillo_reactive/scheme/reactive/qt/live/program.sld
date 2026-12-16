@@ -1,7 +1,7 @@
 ;; Source discovery and revision lifetime for the live Qt host.
 (define-library (reactive qt live program)
   (export open-program open-panel-program program-name rebuild! watch-paths core-changed? build-error restart)
-  (import (scheme base) (scheme python)
+  (import (scheme base) (ocotillo python)
           (only builtins vars)
           (only pathlib Path)
           (rename (only ocotillo.libraries load) (load load-library))

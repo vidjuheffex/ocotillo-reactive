@@ -1,5 +1,5 @@
 ;; Exercise the demo's editing policy through the actual mixer controls.
-(import (scheme base) (scheme load) (scheme process-context) (scheme python)
+(import (scheme base) (scheme load) (scheme process-context) (ocotillo python)
         (srfi 64) (reactive) (reactive qt)
         (only PySide6.QtCore Qt) (only PySide6.QtTest QTest)
         (only PySide6.QtWidgets QApplication QLineEdit QSlider))

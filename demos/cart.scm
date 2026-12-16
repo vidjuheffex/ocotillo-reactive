@@ -29,13 +29,24 @@
     (forget-history)
     (notify (string-append "Thanks, " name "!"))))
 
+(define requires-items (properties (enabled (> count 0))))
+(define primary (properties (look "primary")))
+(define quiet (properties (look "quiet")))
+
 (define-ui
   (window "Shopping Cart"
-    (style 'heading (label (money total)))
-    (style 'caption (label (string-append (number->string count) " × " (money price))))
-    (row (enabled-when (> count 0) (button "−" (set! count (- count 1))))
-         (button "+" (set! count (+ count 1))))
-    (enabled-when (> count 0)
-      (style 'primary (button "Check out" (checkout))))
-    (row (enabled-when can-undo? (style 'quiet (button "Undo" (undo))))
-         (enabled-when can-redo? (style 'quiet (button "Redo" (redo)))))))
+    (label (money total) (properties (look "heading")))
+    (label (string-append (number->string count) " × " (money price))
+      (properties (look "caption")))
+    (row
+      (button "−" (properties requires-items)
+        (on clicked () (set! count (- count 1))))
+      (button "+" (on clicked () (set! count (+ count 1)))))
+    (button "Check out"
+      (properties primary requires-items)
+      (on clicked () (checkout)))
+    (row
+      (button "Undo" (properties quiet (enabled can-undo?))
+        (on clicked () (undo)))
+      (button "Redo" (properties quiet (enabled can-redo?))
+        (on clicked () (redo))))))

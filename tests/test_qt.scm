@@ -4,7 +4,7 @@
 
 (import (scheme base)
         (scheme process-context)
-        (scheme python)
+        (ocotillo python)
         (srfi 64)
         (reactive)
         (reactive flow)

@@ -1,41 +1,53 @@
-;; Qt widgets that show reactive variables.
+;; Widget forms return native PySide6 widgets. A properties block combines
+;; named groups with individual Qt properties, each tracked independently.
 ;;
-;;   (define-ui
-;;     (window "Shopping Cart"
-;;       (column
-;;         (label total)
-;;         (button "+" (set! count (+ count 1))))))
-;;
-;; A widget form makes a PySide6 widget. `label` and `button` are syntax,
-;; since a label's expression is evaluated again when its value changes, and
-;; a button's body each time it's clicked.
-;;
-;; `style` and `enabled-when` take a widget and return it, drawn another way
-;; or enabled only while an expression is true:
-;;
-;;   (enabled-when (> count 0)
-;;     (style 'primary (button "Check out" (checkout))))
-;;
-;; `ask`, `confirm` and `notify` show a dialog from a flow of
-;; `(reactive flow)`, and return when it's closed:
-;;
-;;   (define-flow (checkout)
-;;     (when (confirm "Empty the cart?")
-;;       (set! count 0)))
+;;   (button "Refresh"
+;;     (properties primary (enabled (not busy?)))
+;;     (on clicked () (refresh!)))
 
 (define-library (reactive qt)
-  (export define-ui present-ui window column row label button style enabled-when
-          bind-property! ask confirm notify)
+  (export define-ui present-ui window column row button widget properties style enabled-when
+          define-widget bind-property! with-painter password-field image separator
+          group-box grid form stack splitter scroll-area tabs
+          ;; BEGIN generated exports
+          calendar checkbox color-dialog column-view combo-box command-link-button date-edit
+          date-time-edit dial dialog dialog-button-box dock-widget double-spin-box
+          error-message file-dialog focus-frame font-combo-box font-dialog frame
+          graphics-view header-view input-dialog key-sequence-edit lcd-number label
+          text-field list-view list-widget main-window mdi-area mdi-sub-window menu menu-bar
+          message-box text-area progress-bar progress-dialog radio-button rubber-band
+          scroll-bar size-grip slider spin-box splash-screen splitter-handle status-bar
+          tab-bar table-widget text-browser text-edit time-edit tool-bar tool-box
+          tool-button tree-view tree-widget undo-view panel wizard wizard-page
+          ;; END generated exports
+          action ask confirm notify)
   (import (scheme base)
           (scheme write)
-          (scheme python)
-          (only (reactive) watch batch on-dispose)
+          (only (scheme cxr) caddr cdddr)
+          (only (scheme list) span any filter partition)
+          (srfi 211 syntax-case)
+          (only PySide6.QtCore QObject Qt)
+          (ocotillo python)
+          (only (reactive) watch batch on-dispose call-with-undo-group)
           (only (reactive flow) await)
           (only ocotillo_reactive stylesheet)
           (only weakref ref)
+          (only PySide6.QtGui QPainter QAction QPixmap)
           (only PySide6.QtWidgets
-                QApplication QDialog QHBoxLayout QLabel QLineEdit QPushButton
-                QVBoxLayout QWidget))
+                ;; BEGIN generated imports
+                QCalendarWidget QCheckBox QColorDialog QColumnView QComboBox
+                QCommandLinkButton QDateEdit QDateTimeEdit QDial QDialog QDialogButtonBox
+                QDockWidget QDoubleSpinBox QErrorMessage QFileDialog QFocusFrame
+                QFontComboBox QFontDialog QFrame QGraphicsView QHeaderView QInputDialog
+                QKeySequenceEdit QLCDNumber QLabel QLineEdit QListView QListWidget
+                QMainWindow QMdiArea QMdiSubWindow QMenu QMenuBar QMessageBox QPlainTextEdit
+                QProgressBar QProgressDialog QRadioButton QRubberBand QScrollBar QSizeGrip
+                QSlider QSpinBox QSplashScreen QSplitterHandle QStatusBar QTabBar
+                QTableWidget QTextBrowser QTextEdit QTimeEdit QToolBar QToolBox QToolButton
+                QTreeView QTreeWidget QUndoView QWidget QWizard QWizardPage
+                ;; END generated imports
+                QApplication QHBoxLayout QVBoxLayout QGridLayout QFormLayout
+                QPushButton QGroupBox QStackedWidget QSplitter QScrollArea QTabWidget))
   (begin
     ;; How the widgets are drawn. Each colour that is used is named here,
     ;; so the look is the same whether the system's is light or dark.
@@ -68,21 +80,50 @@
 
     ;; A row or a column has no margin of its own, so that its children
     ;; start where the widgets beside it do.
-    (define (stack layout children)
-      (let ((widget (QWidget)))
-        (.setLayout widget layout)
-        (.setContentsMargins layout 0 0 0 0)
-        (.setSpacing layout 12)
-        (for-each (lambda (child) (.addWidget layout child)) children)
-        widget))
+    (define (pack widget layout children)
+      (.setLayout widget layout)
+      (.setContentsMargins layout 0 0 0 0)
+      (.setSpacing layout 12)
+      (for-each (lambda (child) (.addWidget layout child)) children)
+      widget)
+
+    (define (make-group title . children)
+      (pack (QGroupBox (text title)) (QVBoxLayout) children))
+
+    (define (make-grid width . children)
+      (unless (and (exact-integer? width) (positive? width))
+        (error "grid: expected a positive column count" width))
+      (let* ((layout (QGridLayout)) (panel (pack (QWidget) layout '())))
+        (do ((xs children (cdr xs)) (i 0 (+ i 1))) ((null? xs) panel)
+          (.addWidget layout (car xs) (quotient i width) (modulo i width)))))
+
+    (define (make-form . fields)
+      (let* ((layout (QFormLayout)) (panel (pack (QWidget) layout '())))
+        (for-each (lambda (field) (.addRow layout (text (car field)) (cdr field))) fields)
+        panel))
+
+    (define (make-tabs . pages)
+      (let ((book (QTabWidget)))
+        (for-each (lambda (page) (.addTab book (cdr page) (text (car page)))) pages)
+        book))
+
+    (define (populate panel . children)
+      (for-each (lambda (child) (.addWidget panel child)) children)
+      panel)
+
+    (define (make-scroll child)
+      (let ((area (QScrollArea)))
+        (.setWidgetResizable area #t)
+        (.setWidget area child)
+        area))
 
     ;; (column child ...) arranges widgets from top to bottom.
-    (define (column . children)
-      (stack (QVBoxLayout) children))
+    (define (make-column . children)
+      (pack (QWidget) (QVBoxLayout) children))
 
     ;; (row child ...) arranges widgets from left to right.
-    (define (row . children)
-      (stack (QHBoxLayout) children))
+    (define (make-row . children)
+      (pack (QWidget) (QHBoxLayout) children))
 
     ;; A window or a dialog keeps what is in it off its edges, and isn't
     ;; narrower than a short line of text.
@@ -93,8 +134,8 @@
 
     ;; (window title child ...) is a column with a title and a margin, for
     ;; the top of a user interface.
-    (define (window title . children)
-      (let ((widget (apply column children)))
+    (define (make-window title . children)
+      (let ((widget (apply make-column children)))
         (.setWindowTitle widget (text title))
         (frame! widget)))
 
@@ -107,7 +148,6 @@
     (define (follow! widget read show)
       (let* ((held (ref widget))
              (stop (watch (read) (lambda (value) (show (held) value)))))
-        ((on-dispose) stop)
         (.connect widget.destroyed (lambda arguments (stop)))
         widget))
 
@@ -115,43 +155,458 @@
     ;; Only suppress our own callback during reflection; other Qt listeners
     ;; still receive the signal. Neither callback needs to capture the widget.
     (define (bind-property! widget read show signal receive!)
-      (let ((held (ref widget)) (active? #t) (reflecting? (make-parameter #f)))
+      (let ((held (ref widget)) (reflecting? (make-parameter #f)))
         (follow! widget read
           (lambda (target value)
             (parameterize ((reflecting? #t)) (show target value))))
-        (.connect signal
+        (connect-signal! signal
           (lambda args
-            (when (and active? (not (reflecting?)))
+            (unless (reflecting?)
               (apply receive! (held) args))))
-        ((on-dispose) (lambda () (set! active? #f)))
         widget))
 
-    (define (make-label read)
-      (follow! (QLabel) read
-               (lambda (widget value) (.setText widget (text value)))))
+    ;; A deferred value is distinct from a procedure stored as ordinary data.
+    ;; Reading it waits until overrides are resolved and a widget owns it.
+    (define-record-type <property-binding>
+      (property-binding read) property-binding? (read property-reader))
+
+    ;; A name contributes an existing alist. Literal values stay ordinary
+    ;; data so they can be installed without a subscription.
+    (define-syntax properties
+      (lambda (form)
+        (define (part entry)
+          (syntax-case entry (quote quasiquote include)
+            (group (identifier? #'group) #'group)
+            ((include expression) #'expression)
+            ((quote _) (syntax-violation 'properties "expected (name value)" form entry))
+            ((quasiquote _) (syntax-violation 'properties "expected (name value)" form entry))
+            ((key (quote datum))
+             (identifier? #'key)
+             #'(list (cons 'key (quote datum))))
+            ((key value)
+             (identifier? #'key)
+             (let ((v (syntax->datum #'value)))
+               (if (or (string? v) (number? v) (boolean? v) (char? v))
+                   #'(list (cons 'key value))
+                   #'(list (cons 'key (property-binding (lambda () value)))))))
+            (_ (syntax-violation 'properties "expected a group name or (name value)" form entry))))
+        (with-syntax (((entries ...) (map part (cdr form))))
+          #'(append entries ... '()))))
+
+    ;; Walk backwards so each name keeps its last position and value.
+    (define (effective-properties entries)
+      (let loop ((remaining (reverse entries)) (result '()))
+        (if (null? remaining)
+            result
+            (let ((entry (car remaining)))
+              (unless (and (pair? entry) (symbol? (car entry)))
+                (error "widget: expected a (property . value) pair" entry))
+              (loop (cdr remaining)
+                    (if (assq (car entry) result) result (cons entry result)))))))
+
+    (define (repolish! target)
+      (let ((style (.style target)))
+        (.unpolish style target)
+        (.polish style target)
+        (.update target)))
+
+    (define (property-writer key)
+      (let ((name (str (symbol->string key))))
+        (lambda (target value)
+          ;; setProperty also returns false for successful dynamic properties
+          ;; such as class. Only a declared property can reject a write.
+          (unless (.setProperty target name (if (string? value) (str value) value))
+            (if (>= (.indexOfProperty (.metaObject target) name) 0)
+                (error "widget: cannot set Qt property" key value)
+                (when (is-a? target QWidget) (repolish! target)))))))
+
+    ;; Only layout forms route these keys to the layout they created.
+    (define (layout-writer key)
+      (case key
+        ((spacing) (lambda (target n) (.setSpacing (.layout target) n)))
+        ((margins)
+         (lambda (target margins)
+           (let ((layout (.layout target)))
+             (if (list? margins)
+                 (apply (method-ref layout 'setContentsMargins) margins)
+                 (.setContentsMargins layout margins margins margins margins)))))
+        (else (property-writer key))))
+
+    (define (install-property! target writer entry)
+      (let ((write! (writer (car entry))) (value (cdr entry)))
+        (if (property-binding? value)
+            (follow! target (property-reader value) write!)
+            (write! target value))))
+
+    ;; Qt disconnects on destruction. A live rebuild can retire a view
+    ;; earlier, so disconnect just this connection when its scope ends.
+    (define (connect-signal! signal callback)
+      (let ((connection (.connect signal callback)))
+        ((on-dispose) (lambda () (QObject.disconnect connection)))))
+
+    (define (connect! target handler)
+      (connect-signal! (attribute-ref target (car handler)) (cdr handler)))
+
+    ;; Qt exposes currentData as read-only. Select the item carrying that
+    ;; value, including when the user's model changes after construction.
+    (define (binding-writer target key)
+      (if (and (eq? key 'currentData) (is-a? target QComboBox))
+          (lambda (box value)
+            (.setCurrentIndex box (.findData box (if (string? value) (str value) value))))
+          (property-writer key)))
+
+    ;; Each binding owns a gesture token and suppresses just its own write-back.
+    ;; Read the property for notifications which carry no value (textChanged).
+    (define (two-way key signal read write! start finish)
+      (lambda (target)
+        (let ((token #f) (name (str (symbol->string key))))
+          (when (< (.indexOfProperty (.metaObject target) name) 0)
+            (error "bind: unknown Qt property" key))
+          (when start
+            (connect! target (cons start (lambda args (set! token (list 'gesture)))))
+            (connect! target (cons finish (lambda args (set! token #f)))))
+          (bind-property! target read (binding-writer target key) (attribute-ref target signal)
+            (lambda (control . args)
+              (batch
+                (call-with-undo-group token
+                  (lambda () (write! (.property control name))))))))))
+
+    (define-syntax binding
+      (syntax-rules ()
+        ((_ key signal (reader writer) start finish)
+         (two-way 'key 'signal reader writer start finish))
+        ((_ key signal state start finish)
+         (two-way 'key 'signal (lambda () state) (lambda (v) (set! state v)) start finish))))
+
+    (define (configure! target entries handlers writer)
+      ;; A caller can supply an existing widget. If a later clause fails,
+      ;; release the watches and connections installed by this form alone.
+      (let ((stops '()))
+        (guard (problem (else (for-each (lambda (stop) (stop)) stops)
+                              (raise problem)))
+          (parameterize ((on-dispose (lambda (stop) (set! stops (cons stop stops)))))
+            ;; Qt rejects a value outside its current range. Set bounds first,
+            ;; even if the value came from a constructor default.
+            (let ((props (effective-properties entries)))
+              (for-each (lambda (entry)
+                          (unless (eq? (car entry) 'value)
+                            (install-property! target writer entry)))
+                        props)
+              (let ((value (assq 'value props)))
+                (when value (install-property! target writer value))))
+            ;; Finish initial writes before any user signal handler runs.
+            (for-each (lambda (handler) (when (procedure? handler) (handler target))) handlers)
+            (for-each (lambda (handler) (when (pair? handler) (connect! target handler))) handlers)))
+        (for-each (on-dispose) (reverse stops))
+        target))
+
+    (define (make-button title)
+      (QPushButton (text title)))
 
     (define (enable-by! widget read)
       (follow! widget read
                (lambda (widget value) (.setEnabled widget (if value #t #f)))))
 
-    (define (make-button title act)
-      (let ((widget (QPushButton (text title))))
-        (.connect widget.clicked (lambda arguments (batch (act))))
-        widget))
+    ;; A group always comes last. Keep it separate from the state or
+    ;; read/write pair so a constructor override can inherit either part.
+    (define (binding-parts clause)
+      (let ((tail (reverse (cdddr clause))))
+        (if (and (pair? tail) (pair? (car tail))
+                 (eq? (syntax->datum (caar tail)) 'group))
+            (values (reverse (cdr tail)) (car tail))
+            (values (reverse tail) #f))))
 
-    ;; (label expression) shows the expression's value as `display` writes
-    ;; it, and shows it again when it has changed after an assignment.
-    (define-syntax label
-      (syntax-rules ()
-        ((_ expression)
-         (make-label (lambda () expression)))))
+    ;; Parse properties, bindings, signals and children once for all widgets.
+    ;; Bare layout names still denote procedures for (apply column children).
+    (define (widget-transformer kind)
+      (lambda (form)
+        (define (handler? part)
+          (and (pair? part) (memq (syntax->datum (car part)) '(on bind))))
+        (define (property-block? part)
+          (syntax-case part (properties)
+            ((properties . _) #t)
+            (_ #f)))
+        (define (binding-clause part)
+          (define (invalid)
+            (syntax-violation kind "expected (bind property signal state [group])" form part))
+          (syntax-case part ()
+            ((_ key signal args ...)
+             (and (identifier? #'key) (identifier? #'signal))
+             (let-values (((state group) (binding-parts part)))
+               (with-syntax ((source (case (length state)
+                                       ((1) (car state))
+                                       ((2) state)
+                                       (else (invalid)))))
+                 (syntax-case group ()
+                   (#f #'(binding key signal source #f #f))
+                   ((_ #f) #'(binding key signal source #f #f))
+                   ((_ start finish)
+                    (and (identifier? #'start) (identifier? #'finish))
+                    #'(binding key signal source 'start 'finish))
+                   (_ (syntax-violation kind "expected (group start finish) or (group #f)" form group))))))
+            (_ (invalid))))
+        (define (handler part)
+          (syntax-case part ()
+            ((tag . rest) (eq? (syntax->datum #'tag) 'bind) (binding-clause part))
+            ((_ signal () body more ...)
+             (identifier? #'signal)
+             #'(cons 'signal (lambda ignored (batch body more ...))))
+            ((_ signal (arg ...) body more ...)
+             (identifier? #'signal)
+             #'(cons 'signal (lambda (arg ...) (batch body more ...) #f)))
+            (_ (syntax-violation kind "expected (on signal (args ...) body ...)" form part))))
+        (define (child-expression part)
+          (if (memq kind '(tabs form))
+              (syntax-case part ()
+                ((title content) #'(cons title content))
+                (_ (syntax-violation kind "expected (title widget)" form part)))
+              part))
+        (define (constructor input children)
+          (with-syntax ((arg input) ((child ...) (map child-expression children)))
+            (case kind
+              ((widget) #'arg)
+              ((button) #'(make-button arg))
+              ((group-box) #'(make-group arg child ...))
+              ((grid) #'(make-grid arg child ...))
+              ((form) #'(make-form child ...))
+              ((tabs) #'(make-tabs child ...))
+              ((scroll-area) #'(make-scroll child ...))
+              ((stack) #'(populate (QStackedWidget) child ...))
+              ((splitter) #'(populate (QSplitter) child ...))
+              ((column) #'(make-column child ...))
+              ((row) #'(make-row child ...))
+              ((window) #'(make-window arg child ...)))))
+        (define (build input props rest)
+          (when (any property-block? rest)
+            (syntax-violation kind "use one properties block before signals and children" form))
+          (let-values (((signals body) (span handler? rest)))
+            (when (any handler? body)
+              (syntax-violation kind "signal clauses must precede children" form))
+            (when (and (pair? body)
+                       (or (eq? kind 'widget)
+                           (and (eq? kind 'button) (pair? signals))))
+              (syntax-violation kind "expected only bind or on clauses" form))
+            (when (and (eq? kind 'scroll-area) (not (= (length body) 1)))
+              (syntax-violation kind "expected exactly one child" form))
+            (with-syntax ((make (constructor input body))
+                          (entries props)
+                          (writer (if (memq kind '(column row window form grid group-box))
+                                      #'layout-writer #'property-writer))
+                          ((action ...) (map handler signals))
+                          ((expression ...) body))
+              (if (and (eq? kind 'button) (pair? body))
+                  ;; Original (button title body ...) shorthand.
+                  #'(configure! make entries
+                      (list (cons 'clicked (lambda ignored (batch expression ...)))) writer)
+                  #'(configure! make entries (list action ...) writer)))))
+        (define (parse input args)
+          (syntax-case args (properties quote quasiquote)
+            (((properties entry ...) rest ...)
+             (build input #'(properties entry ...) #'(rest ...)))
+            ;; Otherwise an old button alist silently becomes a click body.
+            (((quote (entry ...)) rest ...)
+             (syntax-violation kind "use (properties (name value) ...)" form))
+            (((quasiquote (entry ...)) rest ...)
+             (syntax-violation kind "use (properties (name value) ...)" form))
+            (_ (build input #''() args))))
+        (cond
+          ((identifier? form)
+           (case kind
+             ((row) #'make-row) ((column) #'make-column) ((window) #'make-window)
+             (else (syntax-violation kind "expected a widget form" form))))
+          ((memq kind '(row column form stack splitter scroll-area tabs)) (parse #'#f (cdr form)))
+          ((null? (cdr form)) (syntax-violation kind "missing widget argument" form))
+          (else (parse (cadr form) (cddr form))))))
 
-    ;; (button title body ...) evaluates the body each time the button is
-    ;; clicked. The body is a batch: what it assigns shows up together.
-    (define-syntax button
+    (define-syntax widget (widget-transformer 'widget))
+    (define-syntax button (widget-transformer 'button))
+    (define-syntax column (widget-transformer 'column))
+    (define-syntax row (widget-transformer 'row))
+    (define-syntax window (widget-transformer 'window))
+
+    (define-syntax group-box (widget-transformer 'group-box))
+    (define-syntax grid (widget-transformer 'grid))
+    (define-syntax form (widget-transformer 'form))
+    (define-syntax stack (widget-transformer 'stack))
+    (define-syntax splitter (widget-transformer 'splitter))
+    (define-syntax scroll-area (widget-transformer 'scroll-area))
+    (define-syntax tabs (widget-transformer 'tabs))
+
+    ;; Resolve short bind clauses at expansion time. Only the final binding
+    ;; reaches widget, so the original signal and watchers never get installed.
+    (define-syntax instantiate
+      (lambda (form)
+        (define (bind? clause)
+          (and (pair? clause) (eq? (syntax->datum (car clause)) 'bind)))
+        (define (override? clause)
+          (and (bind? clause) (>= (length clause) 3)
+               (let-values (((state group) (binding-parts clause))) (null? state))))
+        (define (inherit base override)
+          (let-values (((state group) (binding-parts base))
+                       ((ignored change) (binding-parts override)))
+            (let ((chosen (or change group)))
+              (append (list (car override) (cadr override) (caddr override))
+                      state (if chosen (list chosen) '())))))
+        (define (merge clauses args)
+          (define defaults (filter bind? clauses))
+          ;; A single default can switch property (e.g. index to text).
+          ;; With multiple bindings the property identifies the state.
+          (define (matches? base override)
+            (or (= (length defaults) 1)
+                (eq? (syntax->datum (cadr base)) (syntax->datum (cadr override)))))
+          (let-values (((overrides extra) (partition override? args)))
+            (define (resolve clause)
+              (if (bind? clause)
+                  (let ((changes (filter (lambda (arg) (matches? clause arg)) overrides)))
+                    (cond ((null? changes) clause)
+                          ((null? (cdr changes)) (inherit clause (car changes)))
+                          (else (syntax-violation 'bind "multiple overrides for one binding" form))))
+                  clause))
+            (for-each (lambda (arg)
+                        (unless (any (lambda (base) (matches? base arg)) defaults)
+                          (syntax-violation 'bind "no matching default binding" form arg)))
+                      overrides)
+            (append (map resolve clauses) extra)))
+        (syntax-case form (properties)
+          ((_ make (defaults ...) clauses ((properties entry ...) rest ...))
+           (with-syntax (((arg ...) (merge #'clauses #'(rest ...))))
+             #'(widget make (properties defaults ... entry ...) arg ...)))
+          ((_ make defaults clauses args)
+           (with-syntax (((arg ...) (merge #'clauses #'args)))
+             #'(widget make (properties . defaults) arg ...))))))
+
+    (define-syntax define-widget
+      (syntax-rules (properties)
+        ((_ (name arg ...) make (properties default ...) clause ...)
+         (define-syntax name
+           (syntax-rules ()
+             ((_ arg ... . tail)
+              (instantiate make (default ...) (clause ...) tail)))))
+        ((_ (name arg ...) make clause ...)
+         (define-widget (name arg ...) make (properties) clause ...))))
+
+    (define (as-pixmap source)
+      (if (string? source) (QPixmap (str source)) source))
+
+    (define (make-list-widget choices)
+      (let ((view (QListWidget)))
+        (for-each (lambda (item) (.addItem view (text item))) choices)
+        view))
+
+    (define (make-combo choices)
+      (let ((box (QComboBox)))
+        (for-each
+          (lambda (choice)
+            (if (pair? choice)
+                (let ((data (cdr choice)))
+                  (.addItem box (text (car choice)) (if (string? data) (str data) data)))
+                (.addItem box (text choice))))
+          choices)
+        box))
+
+    ;; Regenerate with uv run python tools/generate_widgets.py.
+    ;; BEGIN generated constructors
+    (define-widget (calendar state) (QCalendarWidget)
+      (bind selectedDate selectionChanged state))
+    (define-widget (checkbox title state) (QCheckBox (text title))
+      (bind checked toggled state))
+    (define-widget (color-dialog) (QColorDialog))
+    (define-widget (column-view) (QColumnView))
+    (define-widget (combo-box choices state) (make-combo choices)
+      (bind currentIndex currentIndexChanged state))
+    (define-widget (command-link-button title) (QCommandLinkButton (text title)))
+    (define-widget (date-edit state) (QDateEdit)
+      (bind date dateChanged state))
+    (define-widget (date-time-edit state) (QDateTimeEdit)
+      (bind dateTime dateTimeChanged state))
+    (define-widget (dial state) (QDial)
+      (bind value valueChanged state (group sliderPressed sliderReleased)))
+    (define-widget (dialog) (QDialog))
+    (define-widget (dialog-button-box) (QDialogButtonBox))
+    (define-widget (dock-widget) (QDockWidget))
+    (define-widget (double-spin-box state) (QDoubleSpinBox)
+      (bind value valueChanged state))
+    (define-widget (error-message) (QErrorMessage))
+    (define-widget (file-dialog) (QFileDialog))
+    (define-widget (focus-frame) (QFocusFrame))
+    (define-widget (font-combo-box state) (QFontComboBox)
+      (bind currentFont currentFontChanged state))
+    (define-widget (font-dialog) (QFontDialog))
+    (define-widget (frame) (QFrame))
+    (define-widget (graphics-view) (QGraphicsView))
+    (define-widget (header-view orientation) (QHeaderView orientation))
+    (define-widget (input-dialog) (QInputDialog))
+    (define-widget (key-sequence-edit state) (QKeySequenceEdit)
+      (bind keySequence keySequenceChanged state))
+    (define-widget (lcd-number expression) (QLCDNumber)
+      (properties (value expression)))
+    (define-widget (label expression) (QLabel)
+      (properties (text (text expression))))
+    (define-widget (text-field state) (QLineEdit)
+      (bind text textEdited state))
+    (define-widget (list-view) (QListView))
+    (define-widget (list-widget choices state) (make-list-widget choices)
+      (bind currentRow currentRowChanged state))
+    (define-widget (main-window) (QMainWindow))
+    (define-widget (mdi-area) (QMdiArea))
+    (define-widget (mdi-sub-window) (QMdiSubWindow))
+    (define-widget (menu) (QMenu))
+    (define-widget (menu-bar) (QMenuBar))
+    (define-widget (message-box) (QMessageBox))
+    (define-widget (text-area state) (QPlainTextEdit)
+      (bind plainText textChanged state))
+    (define-widget (progress-bar expression) (QProgressBar)
+      (properties (value expression)))
+    (define-widget (progress-dialog) (QProgressDialog))
+    (define-widget (radio-button title state) (QRadioButton (text title))
+      (bind checked toggled state))
+    (define-widget (rubber-band shape) (QRubberBand shape))
+    (define-widget (scroll-bar state) (QScrollBar)
+      (bind value valueChanged state (group sliderPressed sliderReleased)))
+    (define-widget (size-grip parent) (QSizeGrip parent))
+    (define-widget (slider state) (QSlider Qt.Horizontal)
+      (bind value valueChanged state (group sliderPressed sliderReleased)))
+    (define-widget (spin-box state) (QSpinBox)
+      (bind value valueChanged state))
+    (define-widget (splash-screen) (QSplashScreen))
+    (define-widget (splitter-handle orientation parent) (QSplitterHandle orientation parent))
+    (define-widget (status-bar) (QStatusBar))
+    (define-widget (tab-bar) (QTabBar))
+    (define-widget (table-widget) (QTableWidget))
+    (define-widget (text-browser expression) (QTextBrowser)
+      (properties (html expression)))
+    (define-widget (text-edit state) (QTextEdit)
+      (bind html textChanged state))
+    (define-widget (time-edit state) (QTimeEdit)
+      (bind time timeChanged state))
+    (define-widget (tool-bar) (QToolBar))
+    (define-widget (tool-box) (QToolBox))
+    (define-widget (tool-button title) (QToolButton)
+      (properties (text (text title))))
+    (define-widget (tree-view) (QTreeView))
+    (define-widget (tree-widget) (QTreeWidget))
+    (define-widget (undo-view) (QUndoView))
+    (define-widget (panel) (QWidget))
+    (define-widget (wizard) (QWizard))
+    (define-widget (wizard-page) (QWizardPage))
+    ;; END generated constructors
+
+    (define-widget (image expression) (QLabel)
+      (properties (pixmap (as-pixmap expression))))
+    (define-widget (password-field state) (QLineEdit)
+      (properties (echoMode QLineEdit.Password))
+      (bind text textEdited state))
+    (define-widget (action title) (QAction (text title)))
+    (define-widget (separator) (QFrame)
+      (properties (frameShape QFrame.HLine)))
+
+    (define-syntax with-painter
       (syntax-rules ()
-        ((_ title body ...)
-         (make-button title (lambda () body ...)))))
+        ((_ (painter device) body ...)
+         (let ((painter (QPainter device)))
+           (dynamic-wind (lambda () #f)
+                         (lambda () body ...)
+                         (lambda () (.end painter)))))))
 
     ;; (enabled-when expression widget) returns the widget, enabled while
     ;; the expression's value isn't #f and disabled while it is. A disabled
@@ -171,9 +626,7 @@
       (unless (memq name styles)
         (error "style: not a style of the theme" name))
       (.setProperty widget "look" (text name))
-      (let ((drawn-by (.style widget)))
-        (.unpolish drawn-by widget)
-        (.polish drawn-by widget))
+      (repolish! widget)
       widget)
 
     ;; The title of the program's user interface, once `define-ui` has

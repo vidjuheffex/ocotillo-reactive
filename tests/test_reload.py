@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ocotillo
-from PySide6.QtCore import QFileSystemWatcher, QTimer
+from PySide6.QtCore import QFileSystemWatcher, QPoint, QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton
 
 
@@ -62,10 +62,25 @@ class ReloadTest(unittest.TestCase):
                         "(define host (open-live-window path))")
             window = session.env["host"]
             button = window.findChild(QToolButton, "devTools")
+            self.assertEqual(button.accessibleName(), "Development tools")
             menu = button.menu()
             diagnostic = menu.actions()[0]
             debounce = window.findChild(QTimer, "liveDebounce")
             animation = window.findChild(QTimer, "liveAnimation")
+
+            def assert_overlay_position():
+                central = window.centralWidget()
+                corner = central.mapTo(window, QPoint(central.width(), central.height()))
+                self.assertEqual(button.parentWidget(), window)
+                self.assertEqual(button.x() + button.width() + 12, corner.x())
+                self.assertEqual(button.y() + button.height() + 12, corner.y())
+                self.assertTrue(button.isVisible())
+
+            QApplication.processEvents()
+            assert_overlay_position()
+            window.resize(window.width() + 80, window.height() + 60)
+            QApplication.processEvents()
+            assert_overlay_position()
 
             def wait_for(predicate):
                 deadline = time.monotonic() + 5

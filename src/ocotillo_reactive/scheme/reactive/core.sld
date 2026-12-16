@@ -72,6 +72,7 @@
     ;; True during a batch, an update and an evaluation. The watchers
     ;; aren't called for an assignment made then until it ends.
     (define busy? (make-parameter #f))
+    (define watching? (make-parameter #f))
 
     ;; Whether a reactive variable has changed since the watchers were last
     ;; called.
@@ -130,17 +131,24 @@
         (set-cell-value! cell value)
         (unless same?
           (mark-dependents! cell)
-          (set! changed? #t))))
+          (set! changed? #t))
+        (not same?)))
 
     ;; Assigns a reactive variable's cell. The value it had is noted in the
     ;; step under way, unless the step has an earlier one.
     (define (cell-set! cell value)
-      (let* ((history (cell-history cell)) (step (history-step history)))
-        (when (null? step)
-          (set! pending (cons history pending)))
-        (unless (assq cell step)
-          (set-history-step! history (cons (cons cell (cell-value cell)) step))))
-      (assign! cell value)
+      (let ((old (cell-value cell)))
+        (when (assign! cell value)
+          (let* ((history (cell-history cell)) (step (history-step history)))
+            ;; The handler may leave its group before an outer batch commits.
+            ;; Mixed batches stand alone. Watchers follow the initiating edit.
+            (cond ((null? step)
+                   (set-step-group! history (undo-group))
+                   (set! pending (cons history pending)))
+                  ((and (not (watching?)) (not (eq? (step-group history) (undo-group))))
+                   (set-step-group! history #f)))
+            (unless (assq cell step)
+              (set-history-step! history (cons (cons cell old) step))))))
       (update!))
 
     ;; Calls the watchers and then ends the step, unless a batch, an update
@@ -154,7 +162,8 @@
           (let settle ()
             (cond (changed?
                    (set! changed? #f)
-                   (for-each (lambda (watcher) (watcher)) watchers)
+                   (parameterize ((watching? #t))
+                     (for-each (lambda (watcher) (watcher)) watchers))
                    (settle))
                   ((pair? pending)
                    (end-step! (car pending))
@@ -173,9 +182,10 @@
     ;; are kept. Undoing a step assigns its cells and nothing else: what the
     ;; program did besides isn't taken back.
     (define-record-type history
-      (%make-history step undo redo group undoable redoable)
+      (%make-history step token undo redo group undoable redoable)
       history?
       (step history-step set-history-step!)
+      (token step-group set-step-group!)
       (undo history-undo set-history-undo!)
       (redo history-redo set-history-redo!)
       (group history-group set-history-group!)
@@ -184,7 +194,7 @@
 
     (define (make-history)
       (define (flag) (make-cell #f #f #f #f '() '() #f))
-      (%make-history '() '() '() #f (flag) (flag)))
+      (%make-history '() #f '() '() #f (flag) (flag)))
     (define current-history (make-parameter (make-history)))
     ;; Only histories with unfinished assignments need settling after a batch.
     (define pending '())
@@ -222,11 +232,12 @@
     ;; Ends the step under way. If it changed a cell it can be undone from
     ;; now on, and what was undone before it can't be redone.
     (define (end-step! h)
-      (let ((changes (changes-made (history-step h))))
+      (let ((changes (changes-made (history-step h))) (token (step-group h)))
         (set-history-step! h '())
+        (set-step-group! h #f)
         (set! pending (without h pending))
         (when (pair? changes)
-          (if (and (history-group h) (eq? (history-group h) (undo-group)) (pair? (history-undo h)))
+          (if (and (history-group h) (eq? (history-group h) token) (pair? (history-undo h)))
               (let* ((original (car (history-undo h)))
                      (added (filter-new-changes changes original))
                      (merged (changes-made (append original added))))
@@ -235,7 +246,7 @@
                 (when (null? merged) (set-history-group! h #f)))
               (begin
                 (set-history-undo! h (first-of step-limit (cons changes (history-undo h))))
-                (set-history-group! h (undo-group))))
+                (set-history-group! h token)))
           (set-history-redo! h '())
           (note-steps! h))))
 
@@ -284,6 +295,7 @@
       (let ((h (if (null? histories) (current-history) (car histories))))
         (set-history-group! h #f)
         (set-history-step! h '())
+        (set-step-group! h #f)
         (set! pending (without h pending))
         (set-history-undo! h '())
         (set-history-redo! h '())
@@ -313,7 +325,7 @@
     ;; with, so a stopped one also has to refuse.
     (define (watch! expression react)
       (let* ((cell (computed-cell expression))
-             (seen (cell-ref cell))
+             (seen #f)
              (stopped? #f))
         (define (check!)
           (unless stopped?
@@ -321,12 +333,17 @@
               (unless (equal? value seen)
                 (set! seen value)
                 (react value)))))
-        (react seen)
-        (set! watchers (append watchers (list check!)))
-        (lambda ()
-          (set! stopped? #t)
-          (forget-sources! cell)
-          (set! watchers (without check! watchers)))))
+        (define (stop!)
+          (unless stopped?
+            (set! stopped? #t)
+            (forget-sources! cell)
+            (set! watchers (without check! watchers))))
+        (guard (e (else (stop!) (raise e)))
+          (set! seen (cell-ref cell))
+          (react seen)
+          (set! watchers (append watchers (list check!)))
+          ((on-dispose) stop!)
+          stop!)))
 
     (define on-dispose (make-parameter (lambda (stop) #f)))
 

@@ -1,9 +1,9 @@
 ;; Mix a color with three native sliders. Presets apply as one undo step.
-(import (scheme base) (scheme python) (reactive) (reactive qt) (mixer controls)
+(import (scheme base) (ocotillo python) (reactive) (reactive qt) (mixer controls)
         (only PySide6.QtCore Qt)
         (only re fullmatch Match)
         (only PySide6.QtGui QKeySequence QShortcut)
-        (only PySide6.QtWidgets QLabel QLineEdit)
+        (only PySide6.QtWidgets QLabel)
         (only builtins format))
 
 (define-reactive red 63)
@@ -30,36 +30,36 @@
 ;; Keep partial input in the field until Enter or focus loss. After a commit
 ;; attempt, show the current RGB color even if the draft was invalid.
 (define (hex-editor)
-  (let* ((field (QLineEdit))
-         (cancel (QShortcut (QKeySequence "Escape") field)))
-    (.setAccessibleName field "Hex color")
-    (.setContext cancel Qt.WidgetShortcut)
-    (.connect cancel.activated (lambda () (.setText field (str hex))))
-    (bind-property! field (lambda () hex) (lambda (f v) (.setText f (str v)))
-      field.editingFinished
-      (lambda (f)
-        (when (.isModified f)
-          (batch (apply-hex (.text f)))
-          (.setText f (str hex)))))))
+  (define (restore!) (.setText field (str hex)))
+  (define (commit! value)
+    (when (.isModified field) (apply-hex value)))
+  (define field
+    (text-field ((lambda () hex) commit!)
+      (properties (accessibleName "Hex color"))
+      (bind text editingFinished)
+      (on editingFinished () (restore!))))
+  (define cancel (QShortcut (QKeySequence "Escape") field))
+  (.setContext cancel Qt.WidgetShortcut)
+  (.connect cancel.activated restore!)
+  field)
 
 (define (swatch)
-  (let ((panel (QLabel)))
-    (.setMinimumHeight panel 100)
-    ((on-dispose)
-     (watch hex (lambda (color)
-                  (.setStyleSheet panel
-                    (str (string-append "background-color: " color "; border-radius: 12px;"))))))
-    panel))
+  (widget (QLabel)
+    (properties
+      (minimumHeight 100)
+      (styleSheet (string-append "background-color: " hex "; border-radius: 12px;")))))
 
 (define-ui
   (window "Color mixer"
     (swatch)
-    (column (style 'caption (label "Hex color")) (hex-editor))
+    (column (label "Hex color" (properties (look "caption"))) (hex-editor))
     (channel "Red" red)
     (channel "Green" green)
     (channel "Blue" blue)
-    (row (button "Cobalt" (preset 63 103 244))
-         (button "Coral" (preset 255 111 97))
-         (button "Moss" (preset 74 121 85)))
-    (row (enabled-when can-undo? (button "Undo" (undo)))
-         (enabled-when can-redo? (button "Redo" (redo))))))
+    (row
+      (button "Cobalt" (on clicked () (preset 63 103 244)))
+      (button "Coral" (on clicked () (preset 255 111 97)))
+      (button "Moss" (on clicked () (preset 74 121 85))))
+    (row
+      (button "Undo" (properties (enabled can-undo?)) (on clicked () (undo)))
+      (button "Redo" (properties (enabled can-redo?)) (on clicked () (redo))))))

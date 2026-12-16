@@ -5,7 +5,7 @@
 (import (scheme base)
         (scheme load)
         (scheme process-context)
-        (scheme python)
+        (ocotillo python)
         (srfi 64)
         (reactive)
         (reactive qt)

@@ -1,0 +1,35 @@
+site_name: Ocotillo Reactive
+site_url: https://vidjuheffex.github.io/ocotillo-reactive/
+site_dir: web/dist
+repo_url: https://github.com/vidjuheffex/ocotillo-reactive
+theme:
+  name: null
+  custom_dir: web/doc_theme
+  static_templates: [404.html]
+extra:
+  package_label: REACTIVE
+  ocotillo_url: https://vidjuheffex.github.io/ocotillo/docs/
+plugins:
+  - search:
+      min_search_length: 1
+markdown_extensions:
+  - fenced_code
+  - attr_list
+  - tables
+nav:
+  - Home: index.md
+  - Search: search.md
+  - Using Reactive:
+      - Getting started: getting-started.md
+      - Examples: examples.md
+      - Live reload: live.md
+      - Embedding in Python: embedding.md
+  - Reference:
+      - State and flows: reference.md
+      - Qt controls and bindings: controls.md
+      - Widget catalog: widgets.md
+      - Reactive tables: tables.md
+      - Background work: async.md
+  - Development:
+      - Testing and releases: development.md
+      - Credits: credits.md

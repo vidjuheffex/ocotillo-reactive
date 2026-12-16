@@ -3,6 +3,15 @@ revision = 3
 requires-python = ">=3.12, <3.15"
 
 [[package]]
+name = "idna"
+version = "3.22"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz", hash = "sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed", size = 227462, upload-time = "2026-12-10T23:00:32.737Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl", hash = "sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4", size = 70668, upload-time = "2026-12-10T23:00:31.536Z" },
+]
+
+[[package]]
 name = "ocotillo-reactive"
 version = "0.1.0"
 source = { editable = "." }
@@ -13,20 +22,22 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ocotillo-scheme", specifier = ">=0.5.0" },
+    { name = "ocotillo-scheme", specifier = ">=0.14.6" },
     { name = "pyside6-essentials", specifier = ">=6.10" },
 ]
 
 [[package]]
 name = "ocotillo-scheme"
-version = "0.5.0"
+version = "0.14.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "idna" },
+    { name = "pywhatwgurl" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3d/55/a8c829374e29641d56e511aac422c89f2739db9b65d7f7325125dabbbdfe/ocotillo_scheme-0.5.0.tar.gz", hash = "sha256:36a891d8cf052e855e675cc50e405ef61ff1ee943f7b14372192685d1e19b8f0", size = 235002, upload-time = "2026-12-09T21:50:22.991Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/99/52454d114d60f74846699ad6246f3e238cb8f3e137379735262cf856dca5/ocotillo_scheme-0.14.6.tar.gz", hash = "sha256:631bfff084a10fd919a0b34f1290b65bd7e8a3ccf9413837a6b5a17331553ef1", size = 609851, upload-time = "2026-12-16T17:31:04.102Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/33/4835d4067a89f5e42f40515d5e280dcb8927fe89ef35e542dbb305cf4821/ocotillo_scheme-0.5.0-py3-none-any.whl", hash = "sha256:6f4a258b5659bbd9adf76051c6e826919723d172a054cccf972a3af95444edd2", size = 239250, upload-time = "2026-12-09T21:50:21.923Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/3a/fc6557f46d025a61d4d6c5243783e3645c45026ac44a0cda00314bbf4bcf/ocotillo_scheme-0.14.6-py3-none-any.whl", hash = "sha256:2e58e3d15f6daac3bb23cdb2a3e4fcb9e8530aa9b2e27447b8bc97546b2a7e9f", size = 610313, upload-time = "2026-12-16T17:31:02.695Z" },
 ]
 
 [[package]]
@@ -42,6 +53,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/39/0d/1c7559f3bd46a3b2edbf721e55a0bf573a0b6d2e1a111ff6f82594f8ac31/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:4974e608791e40f5280a5f6f001151705be0a3f5624c789b953a54ca56939b55", size = 83999011, upload-time = "2026-12-01T07:44:30.036Z" },
     { url = "https://files.pythonhosted.org/packages/6f/f0/8db372b4730d9a847edd7c1007f23a468e5ee529a322a2e7d26fc788186f/pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea", size = 81906382, upload-time = "2026-12-01T07:44:40.414Z" },
     { url = "https://files.pythonhosted.org/packages/fd/e8/6c62f41a10d826ee23f54200359f1388d4eb5f09f035427a71a5345a075a/pyside6_essentials-6.12.1-cp310-abi3-win_arm64.whl", hash = "sha256:5a7896a4778b44305181a25770edd324d6177ca89a984ec8d2327285b8e2cbcd", size = 61959001, upload-time = "2026-12-01T07:44:49.465Z" },
+]
+
+[[package]]
+name = "pywhatwgurl"
+version = "0.1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "idna" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/99/4e/7f49c07dc3975cbc575d8318e746f8d727b27af22646d469d683915541c3/pywhatwgurl-0.1.2.tar.gz", hash = "sha256:762078828fd7df601b5fcc03800080f6b5d8f88e797e9bb210636d46e929a672", size = 155928, upload-time = "2026-07-14T11:50:51.005Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7a/88/1bf5fa63fa9f2e69946ed47a786f78e2f446b279d84492ba431386c4af51/pywhatwgurl-0.1.2-py3-none-any.whl", hash = "sha256:13f50da9fe2ea7317ae9a18473badbcfe9eb7048214534168cbaf29a0cbc53b3", size = 26449, upload-time = "2026-07-14T11:50:49.616Z" },
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-(import (scheme base) (scheme python) (reactive) (reactive qt) (mixer controls) (mixer document)
+(import (scheme base) (ocotillo python) (reactive) (reactive qt) (mixer controls) (mixer document)
         (only builtins format)
         (only PySide6.QtWidgets QLabel))
 
@@ -16,18 +16,22 @@
           (string-append "#" (format ((channel-read red)) "02X")
                              (format ((channel-read green)) "02X")
                              (format ((channel-read blue)) "02X")))
-        (let* ((swatch (QLabel))
-               (panel (column swatch (label hex)
-                              (control "Red" red) (control "Green" green)
-                              (control "Blue" blue)
-                              (row (enabled-when (history-can-undo? history) (button "Undo" (undo history)))
-                                   (enabled-when (history-can-redo? history) (button "Redo" (redo history)))))))
-          (.setMinimumHeight swatch 80)
-          ((on-dispose)
-           (watch hex
-             (lambda (color)
-               (.setStyleSheet swatch (str (string-append "background-color: " color)))
-               (color-changed (str color)))))
+        (let ((panel
+                (column
+                  (widget (QLabel)
+                    (properties
+                      (minimumHeight 80)
+                      (styleSheet (string-append "background-color: " hex))))
+                  (label hex)
+                  (control "Red" red)
+                  (control "Green" green)
+                  (control "Blue" blue)
+                  (row
+                    (button "Undo" (properties (enabled (history-can-undo? history)))
+                      (on clicked () (undo history)))
+                    (button "Redo" (properties (enabled (history-can-redo? history)))
+                      (on clicked () (redo history)))))))
+          (watch hex (lambda (color) (color-changed (str color))))
           (.connect panel.destroyed
             (lambda args (for-each (lambda (stop) (stop)) stops) (set! stops '())))
           panel)))))

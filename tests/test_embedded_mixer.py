@@ -13,7 +13,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint
 from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton, QSlider, QToolButton
@@ -40,6 +40,18 @@ class EmbeddedMixerTest(unittest.TestCase):
             host.show()
             host.add_panel()
             tabs = host.tabs
+            button = host.findChild(QToolButton, "devTools")
+            def assert_overlay_position():
+                central = host.centralWidget()
+                corner = central.mapTo(host, QPoint(central.width(), central.height()))
+                self.assertEqual(button.parentWidget(), host)
+                self.assertEqual(button.x() + button.width() + 12, corner.x())
+                self.assertEqual(button.y() + button.height() + 12, corner.y())
+            QTest.qWait(20)
+            assert_overlay_position()
+            host.resize(host.width() + 60, host.height() + 40)
+            QTest.qWait(20)
+            assert_overlay_position()
             tabs.widget(0).findChild(QSlider).setValue(180)
             tabs.widget(0).findChild(QSlider).setValue(210)
             def click(index, title):
@@ -53,7 +65,6 @@ class EmbeddedMixerTest(unittest.TestCase):
             old = tabs.widget(0)
             text = source.read_text()
             source.write_text("(")
-            button = host.findChild(QToolButton, "devTools")
             wait_for(lambda: button.text() == "λ !")
             self.assertIs(tabs.widget(0), old)
             source.write_text(text.replace('"Red"', '"Scarlet"'))
