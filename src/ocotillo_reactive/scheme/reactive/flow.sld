@@ -35,14 +35,31 @@
     ;; (await ask) calls `ask` with a procedure of one argument, `resume`,
     ;; and waits. `ask` is called by whoever started or resumed the flow, in
     ;; their thread, and has to see that `resume` is called once: there and
-    ;; then, or later. The flow goes on in the thread that calls it, and
-    ;; `await` returns the value it was called with. An error in `ask` is
-    ;; raised from `await`.
+    ;; then, or later. `await` returns the value passed to `resume`. An
+    ;; error in `ask` is raised from `await`.
     (define (await ask)
       (let ((wait (current-wait)))
         (unless wait
           (error "await was called outside a flow"))
         (wait ask)))
+
+    ;; Ocotillo installs the current caller's handlers on every resume, so
+    ;; even a continuable exception can be answered by that caller. A
+    ;; continuation-based generator can restore the starter's handlers
+    ;; instead. Let it finish and raise in the current caller in that case.
+    (define (make-flow-generator proc)
+      (cond-expand
+        (ocotillo (make-coroutine-generator proc))
+        (else
+          (let ((reraise #f))
+            (define (run yield)
+              (guard (condition
+                       (else (set! reraise (lambda () (raise condition)))))
+                (proc yield)))
+            (define next (make-coroutine-generator run))
+            (lambda ()
+              (let ((ask (next)))
+                (if reraise (reraise) ask)))))))
 
     ;; Runs `body` as far as its first wait, and from each wait to the next
     ;; as they are answered.
@@ -50,7 +67,7 @@
       (let* ((answer #f)
              (failed? #f)
              (asks
-               (make-coroutine-generator
+               (make-flow-generator
                  (lambda (yield)
                    (define (wait ask)
                      (yield ask)

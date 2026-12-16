@@ -3,15 +3,13 @@
 ;;   uv run ocotillo tests/test_reactive.scm
 
 (import (scheme base)
-        (scheme eval)
         (scheme process-context)
-        (ocotillo python)
         (srfi 64)
         (reactive)
-        (shelf)
-        (only builtins SyntaxError))
+        (shelf))
 
 (test-begin "reactive")
+(define results (test-runner-current))
 
 (test-equal "a program starts with nothing to undo or redo" '(#f #f)
   (list can-undo? can-redo?))
@@ -23,7 +21,7 @@
 (test-assert "defining a variable isn't a step to undo" (not can-undo?))
 
 (test-equal "a reactive variable starts with its value" 0 count)
-(test-equal "a computed variable has its expression's value" 0.0 total)
+(test-equal "a computed variable has its expression's value" (* count price) total)
 
 (set! count 3)
 (test-equal "assigning a reactive variable assigns it" 3 count)
@@ -504,25 +502,6 @@
 (sell-one!)
 (test-equal "as the program sees the library's" '(9 18) (list on-shelf worth))
 
-;; What isn't an expression
-(define library-user (environment '(scheme base) '(reactive)))
-(eval '(begin (define-reactive base 1)
-              (define-computed derived (+ base 1)))
-      library-user)
-;; What compiling `form` says: its syntax error, or #f if it has none.
-(define (syntax-error-of form)
-  (guard (condition ((is-a? condition SyntaxError) (str condition)))
-    (eval form library-user)
-    #f))
-(test-equal "a program that uses the variables compiles" #f
-  (syntax-error-of '(begin (set! base 2) derived)))
-(test-equal "assigning a computed variable is a syntax error"
-  "set!: derived is a syntax keyword"
-  (syntax-error-of '(set! derived 5)))
-(test-equal "and so is assigning whether there's a step to undo"
-  "set!: can-undo? is a syntax keyword"
-  (syntax-error-of '(set! can-undo? #t)))
-
 (define (local-counter initial)
   (define-reactive count initial)
   (lambda () (set! count (+ count 1)) count))
@@ -576,4 +555,5 @@
 (test-equal "concurrent histories retain their own groups" '(0 1)
   (list ((car first-channel)) ((car second-channel))))
 (test-end "reactive")
-(exit (test-exit-code (test-runner-current)))
+(exit (and (zero? (test-runner-fail-count results))
+           (zero? (test-runner-xpass-count results))))

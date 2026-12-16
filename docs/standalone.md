@@ -10,15 +10,15 @@ implementation’s library search path. Keep the `reactive/` directory beside it
 - `(reactive)` imports `(scheme base)` and `(srfi 211 identifier-syntax)`.
 - `(reactive flow)` also uses `(srfi 139)` and `make-coroutine-generator` from `(srfi 158)`.
 
-These four source files contain no Python or Qt imports. The automated tests
-run on Ocotillo. Other Scheme implementations may need different library
-filenames or SRFI imports. R7RS-small alone does not provide all the required
-macro facilities.
+Ocotillo and Chibi-Scheme 0.12 run the same four source files unchanged.
+On Chibi you can use both libraries without installing Python or Qt.
+Other R7RS implementations need the SRFIs listed above and may use different
+library filenames.
 
 ## Try it
 
-Save this as `example.scm` beside `reactive.sld`. With Ocotillo installed, run
-`ocotillo --library-path . example.scm` from that directory.
+Save this as `example.scm` beside `reactive.sld`. From that directory, run
+`chibi-scheme -I . example.scm` or `ocotillo --library-path . example.scm`.
 
 ```scheme
 (import (scheme base) (scheme write) (reactive))
@@ -33,6 +33,30 @@ Save this as `example.scm` beside `reactive.sld`. With Ocotillo installed, run
 ```
 
 The watcher prints 30 immediately, 50 after the assignment and 30 after undo.
+
+## Suspending a flow
+
+An unhandled error before the first wait reaches the caller that started the
+flow. After a wait, it reaches the caller that resumed it. Both implementations
+preserve the original raised object.
+
+Handle `raise-continuable` inside the flow if you need the handler's return
+value. Ocotillo can also resume from a handler in the caller. On Chibi,
+an exception that escapes the flow ends it and is raised again in the caller.
+
+If you wrap an `await` in `dynamic-wind`, the timing of the hooks depends on
+how the Scheme implementation suspends the flow.
+
+| One wait inside `dynamic-wind` | Ocotillo | Chibi-Scheme 0.12 |
+|---|---|---|
+| Enter the body | `before` | `before` |
+| Suspend at `await` | — | `after` |
+| Resume | — | `before` |
+| Finish or `leave` | `after` | `after` |
+
+Ocotillo pauses the flow's thread. Chibi exits and re-enters the body using
+continuations. If a resource must stay open across a wait, keep its lifetime
+separate from these hooks.
 
 See [State and flows](https://vidjuheffex.github.io/ocotillo-reactive/reference/)
 for batching, undo history and callback-based flows.

@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On Chibi-Scheme, an unhandled error after `await` now reaches the caller
+  that resumed the flow. The original raised object is preserved.
+
 ## [0.2.0] - 2026-12-16
 
 ### Changed

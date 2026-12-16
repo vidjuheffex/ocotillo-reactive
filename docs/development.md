@@ -7,6 +7,11 @@ Use Python 3.12, 3.13 or 3.14 and uv. From the repository root, run
 To run a single suite, use a command like
 `QT_QPA_PLATFORM=offscreen uv run --locked ocotillo tests/test_qt.scm`.
 
+With Chibi-Scheme 0.12 on your path, run `make test-chibi` to exercise the
+same state and flow suites without Python or Qt. SRFI 64 writes the logs to
+`dist/chibi-tests/`. The compiler diagnostics in `tests/test_syntax.scm` are
+specific to Ocotillo and run with `make test`.
+
 Run `make dist` to build a wheel and source distribution for each package
 under `dist/core` and `dist/qt`, plus `dist/ocotillo-reactive-scheme.tar.gz`.
 `make check-wheel` builds these files and tests them outside the checkout.

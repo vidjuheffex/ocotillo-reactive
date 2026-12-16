@@ -52,7 +52,7 @@ def check_distributions(root):
         consumer = root / name
         consumer.mkdir()
         shutil.copy(ROOT / "tests/shelf.sld", consumer)
-        for suite in ("test_reactive.scm", "test_flow.scm"):
+        for suite in ("test_reactive.scm", "test_flow.scm", "test_syntax.scm"):
             shutil.copy(ROOT / "tests" / suite, consumer)
             run(ocotillo, *args, suite, cwd=consumer)
 

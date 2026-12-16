@@ -37,6 +37,28 @@ jobs:
             libglib2.0-0t64 libfontconfig1 libxrender1 fonts-dejavu-core
       - run: make test
 
+  chibi:
+    name: State and flows (Chibi-Scheme 0.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ashinn/chibi-scheme
+          ref: 08e23be118e7de8cf29d606bc4793371c0ace680 # 0.12
+          path: chibi
+          persist-credentials: false
+      - run: make -C chibi -j2
+      - run: |
+          export PATH="$PWD/chibi:$PATH"
+          make test-chibi
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/chibi
+          CHIBI_MODULE_PATH: ${{ github.workspace }}/chibi/lib
+          CHIBI_IGNORE_SYSTEM_PATH: "1"
+
   docs:
     name: Build documentation
     runs-on: ubuntu-latest
@@ -77,7 +99,7 @@ jobs:
   deploy:
     name: Publish to GitHub Pages
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [tests, docs, wheel]
+    needs: [tests, chibi, docs, wheel]
     runs-on: ubuntu-latest
     permissions:
       pages: write

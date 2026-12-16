@@ -119,7 +119,7 @@ the flow after one second.
 
 ### Threads and errors
 
-The flow and its caller take turns. Create and access widgets on the Qt
+On Ocotillo, the flow and its caller take turns. Create and access widgets on the Qt
 thread inside the setup procedure passed to `await`. The flow body runs on
 its own thread. Reading a computed value there also evaluates its expression
 there, so keep widgets out of that expression.
@@ -128,6 +128,8 @@ Reactive assignments reach widget watchers on the Qt thread when the flow
 waits or finishes. An unanswered wait can keep the flow thread alive.
 Unhandled errors propagate to the call that started or resumed the flow.
 Qt reports errors from signal handlers and keeps the event loop running.
+
+For other Scheme implementations, see [how suspension affects `dynamic-wind`](standalone.md#suspending-a-flow).
 
 For independent I/O or computation, see [Background work](async.md).
 

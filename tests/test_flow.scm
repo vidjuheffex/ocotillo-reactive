@@ -3,16 +3,14 @@
 ;;   uv run ocotillo tests/test_flow.scm
 
 (import (scheme base)
-        (scheme eval)
         (scheme process-context)
-        (ocotillo python)
         (srfi 64)
         (reactive)
         (reactive flow)
-        (only builtins SyntaxError)
-        (rename (only threading current-thread) (current-thread python-thread)))
+        (only (srfi 18) current-thread))
 
 (test-begin "flow")
+(define results (test-runner-current))
 
 (define notes '())
 (define (note! item) (set! notes (cons item notes)))
@@ -132,12 +130,14 @@
 (define-flow (leave-from-within)
   (dynamic-wind
     (lambda () (note! 'in))
-    (lambda () (await answer-later) (leave))
+    (lambda () (await answer-later) (note! 'leaving) (leave))
     (lambda () (note! 'out)))
   (note! 'went-on))
 (leave-from-within)
 (answer! #t)
-(test-equal "leaving goes out through dynamic-wind" '(in out) (notes-so-far))
+;; A continuation-based generator also exits at yield and re-enters at resume.
+(test-assert "leave exits dynamic-wind after the flow resumes"
+  (member (notes-so-far) '((in leaving out) (in out in leaving out))))
 
 (define-flow (only-leaves)
   (leave))
@@ -148,21 +148,6 @@
 (test-equal "a flow that another started leaves on its own" '(the-outer-one-goes-on)
   (notes-so-far))
 
-;; `leave` belongs to the flow it's written in, and is no procedure.
-(define flow-user (environment '(scheme base) '(reactive flow)))
-;; What compiling `form` says: its syntax error, or #f if it has none.
-(define (syntax-error-of form)
-  (guard (condition ((is-a? condition SyntaxError) (str condition)))
-    (eval form flow-user)
-    #f))
-(test-equal "a flow that leaves compiles" #f
-  (syntax-error-of '(define-flow (leaves) (leave))))
-(test-equal "leave is a syntax error outside a flow" "leave used outside a flow"
-  (syntax-error-of '(leave)))
-(test-equal "also in a procedure that a flow calls" "leave used outside a flow"
-  (syntax-error-of '(begin (define (helper) (leave))
-                           (define-flow (calls-helper) (helper)))))
-
 ;; Errors
 (define-flow (fail-later)
   (await answer-later)
@@ -171,6 +156,29 @@
 (test-equal "an error in a flow is raised from what resumed it" "the flow failed"
   (guard (condition (#t (error-object-message condition)))
     (answer! #t)))
+
+(define-flow (fail-after-two-waits)
+  (await answer-later)
+  (await answer-later)
+  (raise #f))
+(guard (condition (else (note! 'starter))) (fail-after-two-waits))
+(guard (condition (else (note! 'first))) (answer! #t))
+(guard (condition (else (note! (list 'second condition)))) (answer! #t))
+(test-equal "only the last resumer catches the original raised object"
+  '((second #f)) (notes-so-far))
+
+(cond-expand
+  (ocotillo
+    (define-flow (ask-handler)
+      (await answer-later)
+      (note! (raise-continuable 'question)))
+    (ask-handler)
+    (with-exception-handler
+      (lambda (condition) (if (eq? condition 'question) 'answer (raise condition)))
+      (lambda () (answer! #t)))
+    (test-equal "the resumer can answer a continuable exception"
+      '(answer) (notes-so-far)))
+  (else))
 
 (define-flow (fail-at-once)
   (error "failed before waiting"))
@@ -189,14 +197,14 @@
 (define-reactive width 2)
 (define-reactive height 3)
 (define-computed area (* width height))
-(define main-thread (python-thread))
+(define main-thread (current-thread))
 (define areas '())
 (define threads '())
 (define stop
   (watch area
     (lambda (value)
       (set! areas (cons value areas))
-      (set! threads (cons (python-thread) threads)))))
+      (set! threads (cons (current-thread) threads)))))
 (define (areas-so-far)
   (let ((so-far (reverse areas)))
     (set! areas '())
@@ -254,7 +262,7 @@
 ;; A flow within a flow
 (define asked-in '())
 (define (answer-later-here resume)
-  (set! asked-in (cons (python-thread) asked-in))
+  (set! asked-in (cons (current-thread) asked-in))
   (answer-later resume))
 (define-flow (inner)
   (note! (list 'inner (await answer-later-here))))
@@ -275,4 +283,5 @@
        (eq? main-thread (cadr asked-in))))
 
 (test-end "flow")
-(exit (test-exit-code (test-runner-current)))
+(exit (and (zero? (test-runner-fail-count results))
+           (zero? (test-runner-xpass-count results))))
