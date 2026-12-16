@@ -19,7 +19,7 @@ wheels = [
 
 [[package]]
 name = "ocotillo-reactive"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "ocotillo-scheme" },
@@ -38,7 +38,7 @@ dev = [{ name = "ocotillo-reactive-qt", editable = "qt" }]
 
 [[package]]
 name = "ocotillo-reactive-qt"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "qt" }
 dependencies = [
     { name = "ocotillo-reactive" },
