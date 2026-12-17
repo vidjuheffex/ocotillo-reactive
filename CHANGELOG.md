@@ -5,10 +5,21 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Qt signal handlers can use `async` and `await` directly through `(reactive qt)`.
-  Waiting yields to Qt and resumes on the UI thread. The Qt package adds
-  greenlet. Ocotillo 0.14.8 supplies future readiness notifications for both
-  signal handlers and existing background runners.
+### Added
+
+- `(reactive qt)` now exports `async` and `await`. Signal handlers can run
+  [background work](https://vidjuheffex.github.io/ocotillo-reactive/async/)
+  without setting up a flow or runner. While a handler waits, Qt processes
+  other events. The handler resumes on the UI thread in a fresh reactive batch.
+- `await-background` now accepts an existing future, including a lazy future,
+  as well as a thunk.
+
+### Changed
+
+- Background runners now receive a notification when a future is ready,
+  eliminating the 5 ms polling timer.
+- Both packages now require `ocotillo-scheme>=0.14.8`. The Qt package also
+  installs `greenlet>=3.3`.
 
 ## [0.3.0] - 2026-12-16
 
