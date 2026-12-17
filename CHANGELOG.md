@@ -7,17 +7,22 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `(reactive qt)` now exports `async` and `await`. Signal handlers can run
-  [background work](https://vidjuheffex.github.io/ocotillo-reactive/async/)
-  without setting up a flow or runner. While a handler waits, Qt processes
-  other events. The handler resumes on the UI thread in a fresh reactive batch.
-- `await-background` now accepts an existing future, including a lazy future,
-  as well as a thunk.
+- `(reactive qt)` now exports `async` and `await` for
+  [background work](https://vidjuheffex.github.io/ocotillo-reactive/async/).
+  While a signal handler waits, Qt processes other events. The handler
+  resumes on the UI thread in a fresh reactive batch.
+
+### Removed
+
+- **Breaking change for programs that import `(reactive qt async)`**.
+  That library has been removed. Import `(reactive qt)`, drop
+  `make-background-runner` and `background-close!`, and move the wait into
+  a signal handler. Replace `(await-background runner (lambda () (fetch)))`
+  with `(await (async (fetch)))`. To limit work to one request at a time,
+  disable the control while waiting.
 
 ### Changed
 
-- Background runners now receive a notification when a future is ready,
-  eliminating the 5 ms polling timer.
 - Both packages now require `ocotillo-scheme>=0.14.8`. The Qt package also
   installs `greenlet>=3.3`.
 

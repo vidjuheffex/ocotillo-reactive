@@ -44,16 +44,6 @@ ordinary blocking `await`. In particular, a wait at application startup can
 delay the first window. Use the `await` provided by `(reactive qt)` for Qt
 handlers. Importing another `await` over that binding can bypass Qt delivery.
 
-## Existing flow programs
-
-`(reactive qt async)` still supports explicit flows. Construct a runner with
-`(make-background-runner owner)` on the Qt application thread. In a flow
-started or resumed on that thread, `(await-background runner work)` accepts
-a thunk or a future. Each runner accepts one outstanding job. Readiness
-notifications queue delivery on the Qt thread. A flow can reuse the runner
-after success or failure.
-
-`(background-close! runner)` drops pending delivery and can be called
-repeatedly. Owner destruction and disposal of the construction scope also
-close the runner. Overlapping jobs and use after close raise inside the
-flow. See [flow error handling](reference.md#threads-and-errors).
+For [flows](reference.md#flows) that wait for a callback or dialog, keep
+using `(reactive flow)`. A flow runs on its own thread. Put the future wait
+in the signal handler so Qt can keep processing events.

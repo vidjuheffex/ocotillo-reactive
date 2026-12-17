@@ -12,11 +12,12 @@ import ocotillo_reactive as reactive
 
 PROGRAM = """
 (import (scheme base) (ocotillo python) (reactive) (reactive flow)
-        (reactive qt) (reactive qt table) (reactive qt async) (reactive qt live)
+        (reactive qt) (reactive qt table) (reactive qt live)
         (only PySide6.QtWidgets QApplication))
 
 (define app (QApplication.instance))
 (unless (equal? "" (.styleSheet app)) (error "Unexpected library theme"))
+(unless (= 42 (await (async 42))) (error "Expected a result from the Qt async API"))
 (parameterize ((present-ui (lambda (widget)
                              (unless (equal? "/* base */\\n/* override */" (.styleSheet widget))
                                (error "Stylesheets out of order")))))
