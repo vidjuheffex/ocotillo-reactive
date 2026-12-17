@@ -8,7 +8,7 @@
 (define-library (reactive qt)
   (export application present-ui window column row button widget properties qss enabled-when
           define-widget bind-property! with-painter password-field image separator
-          group-box grid form stack splitter scroll-area tabs
+          group-box grid form stack splitter scroll-area tabs table-view table-column
           ;; BEGIN generated exports
           calendar checkbox color-dialog column-view combo-box command-link-button date-edit
           date-time-edit dial dialog dialog-button-box dock-widget double-spin-box
@@ -24,7 +24,7 @@
   (import (scheme base)
           (scheme write)
           (only (scheme cxr) caddr cdddr)
-          (only (scheme list) span any filter partition)
+          (only (scheme list) span any every filter partition)
           (srfi 211 syntax-case)
           (only PySide6.QtCore QObject Qt)
           (ocotillo python)
@@ -34,6 +34,7 @@
                   (await future-await))
           (prefix ocotillo_reactive_qt.handlers qt-)
           (reactive qt stylesheets)
+          (only (reactive qt rows) row-view make-table table-column)
           (only (reactive qt live settings) scoped-writer)
           (only types NoneType)
           (only weakref ref)
@@ -90,10 +91,16 @@
         (for-each (lambda (field) (.addRow layout (text (car field)) (cdr field))) fields)
         panel))
 
-    (define (make-tabs . pages)
-      (let ((book (QTabWidget)))
-        (for-each (lambda (page) (.addTab book (cdr page) (text (car page)))) pages)
-        book))
+    ;; Populate before applying the initial selection. Adding the first
+    ;; page to an empty Qt control otherwise overwrites a nonzero index.
+    (define (make-pages book . pages)
+      (for-each
+        (lambda (page)
+          (cond ((is-a? book QTabBar) (.addTab book (text page)))
+                ((is-a? book QToolBox) (.addItem book (cdr page) (text (car page))))
+                (else (.addTab book (cdr page) (text (car page))))))
+        pages)
+      book)
 
     (define (populate panel . children)
       (for-each (lambda (child) (.addWidget panel child)) children)
@@ -343,8 +350,12 @@
     ;; Bare layout names still denote procedures for (apply column children).
     (define (widget-transformer kind)
       (lambda (form)
+        (define (page-selection? part)
+          (and (memq kind '(tabs stack tab-bar tool-box))
+               (pair? part) (eq? (syntax->datum (car part)) 'selection)))
         (define (handler? part)
-          (and (pair? part) (memq (syntax->datum (car part)) '(on bind))))
+          (or (page-selection? part)
+              (and (pair? part) (memq (syntax->datum (car part)) '(on bind)))))
         (define (property-block? part)
           (syntax-case part (properties)
             ((properties . _) #t)
@@ -370,6 +381,9 @@
             (_ (invalid))))
         (define (handler part)
           (syntax-case part ()
+            ((_ state) (page-selection? part) #'(binding currentIndex currentChanged state #f #f))
+            ((_ . rest) (page-selection? part)
+             (syntax-violation kind "expected (selection state)" form part))
             ((tag . rest) (eq? (syntax->datum #'tag) 'bind) (binding-clause part))
             ((_ signal () body more ...)
              (identifier? #'signal)
@@ -379,7 +393,7 @@
              #'(cons 'signal (lambda (run) (lambda (arg ...) (run (lambda () body more ...)) #f))))
             (_ (syntax-violation kind "expected (on signal (args ...) body ...)" form part))))
         (define (child-expression part)
-          (if (memq kind '(tabs form))
+          (if (memq kind '(tabs tool-box form))
               (syntax-case part ()
                 ((title content) #'(cons title content))
                 (_ (syntax-violation kind "expected (title widget)" form part)))
@@ -393,7 +407,9 @@
               ((group-box) #'(make-group arg child ...))
               ((grid) #'(make-grid arg child ...))
               ((form) #'(make-form child ...))
-              ((tabs) #'(make-tabs child ...))
+              ((tabs) #'(make-pages (QTabWidget) child ...))
+              ((tab-bar) #'(make-pages (QTabBar) child ...))
+              ((tool-box) #'(make-pages (QToolBox) child ...))
               ((scroll-area) #'(make-scroll child ...))
               ((stack) #'(populate (QStackedWidget) child ...))
               ((splitter) #'(populate (QSplitter) child ...))
@@ -446,7 +462,7 @@
            (case kind
              ((row) #'make-row) ((column) #'make-column) ((window) #'make-window)
              (else (syntax-violation kind "expected a widget form" form))))
-          ((memq kind '(application row column form stack splitter scroll-area tabs)) (parse #'#f (cdr form)))
+          ((memq kind '(application row column form stack splitter scroll-area tabs tab-bar tool-box)) (parse #'#f (cdr form)))
           ((null? (cdr form)) (syntax-violation kind "missing widget argument" form))
           (else (parse (cadr form) (cddr form))))))
 
@@ -464,6 +480,8 @@
     (define-syntax splitter (widget-transformer 'splitter))
     (define-syntax scroll-area (widget-transformer 'scroll-area))
     (define-syntax tabs (widget-transformer 'tabs))
+    (define-syntax tab-bar (widget-transformer 'tab-bar))
+    (define-syntax tool-box (widget-transformer 'tool-box))
 
     ;; Resolve short bind clauses at expansion time. Only the final binding
     ;; reaches widget, so the original signal and watchers never get installed.
@@ -537,6 +555,29 @@
           choices)
         box))
 
+    (define-syntax list-view
+      (syntax-rules ()
+        ((_ arg ...) (row-view widget list-view arg ...))))
+
+    (define-syntax table-view
+      (lambda (form)
+        (if (identifier? form)
+            #'make-table
+            (with-syntax (((arg ...) (cdr form)))
+              #'(row-view widget table-view arg ...)))))
+
+    ;; Inspect the choices once. Mixed lists keep index binding because
+    ;; their plain labels have no item data to select by.
+    (define-syntax combo-box
+      (syntax-rules ()
+        ((_ choices state . args)
+         (let ((items choices))
+           (if (and (pair? items) (every pair? items))
+               (instantiate (make-combo items) ()
+                 ((bind currentData currentIndexChanged state)) args)
+               (instantiate (make-combo items) ()
+                 ((bind currentIndex currentIndexChanged state)) args))))))
+
     ;; Regenerate with uv run python tools/generate_widgets.py.
     ;; BEGIN generated constructors
     (define-widget (calendar state) (QCalendarWidget)
@@ -545,8 +586,6 @@
       (bind checked toggled state))
     (define-widget (color-dialog) (QColorDialog))
     (define-widget (column-view) (QColumnView))
-    (define-widget (combo-box choices state) (make-combo choices)
-      (bind currentIndex currentIndexChanged state))
     (define-widget (command-link-button title) (QCommandLinkButton (text title)))
     (define-widget (date-edit state) (QDateEdit)
       (bind date dateChanged state))
@@ -577,7 +616,6 @@
       (properties (text (text expression))))
     (define-widget (text-field state) (QLineEdit)
       (bind text textEdited state))
-    (define-widget (list-view) (QListView))
     (define-widget (list-widget choices state) (make-list-widget choices)
       (bind currentRow currentRowChanged state))
     (define-widget (main-window) (QMainWindow))
@@ -604,7 +642,6 @@
     (define-widget (splash-screen) (QSplashScreen))
     (define-widget (splitter-handle orientation parent) (QSplitterHandle orientation parent))
     (define-widget (status-bar) (QStatusBar))
-    (define-widget (tab-bar) (QTabBar))
     (define-widget (table-widget) (QTableWidget))
     (define-widget (text-browser expression) (QTextBrowser)
       (properties (html expression)))
@@ -613,7 +650,6 @@
     (define-widget (time-edit state) (QTimeEdit)
       (bind time timeChanged state))
     (define-widget (tool-bar) (QToolBar))
-    (define-widget (tool-box) (QToolBox))
     (define-widget (tool-button title) (QToolButton)
       (properties (text (text title))))
     (define-widget (tree-view) (QTreeView))

@@ -1,16 +1,14 @@
 ;; Reactive rows, with source identity independent of proxy order.
-(define-library (reactive qt table)
-  (export table-view table-column)
-  (import (scheme base) (scheme write) (ocotillo python)
+(define-library (reactive qt rows)
+  (export row-view make-table table-column)
+  (import (scheme base) (scheme write) (only (scheme cxr) caddr cdddr) (ocotillo python)
           (only (reactive) watch batch on-dispose define-computed)
           (srfi 211 syntax-case)
           (only (scheme list) any)
-          ;; Ensure an application exists, as for the other widget constructors.
-          (only (reactive qt) properties widget)
           (only weakref ref)
           (only PySide6.QtCore Qt QSortFilterProxyModel)
           (only PySide6.QtGui QStandardItem QStandardItemModel)
-          (only PySide6.QtWidgets QTableView QAbstractItemView))
+          (only PySide6.QtWidgets QListView QTableView QAbstractItemView))
   (begin
     (define-record-type <table-column>
       (%column title accessor sort-accessor editor)
@@ -28,8 +26,11 @@
 
     ;; Convert the declarative form to the same procedures used by callers
     ;; building columns at runtime. Selection here reserves #f for no row.
-    (define-syntax table-view
+    (define-syntax row-view
       (lambda (form)
+        ;; The caller supplies widget so the shared model does not depend on
+        ;; the public Qt library that exports list-view.
+        (define list-view? (eq? (syntax->datum (caddr form)) 'list-view))
         (define (tag? tag name) (eq? (syntax->datum tag) name))
         (define (descriptor field)
           (syntax-case field ()
@@ -40,12 +41,20 @@
              (and (tag? #'col 'column) (tag? #'v 'value))
              #'(table-column title (lambda (row) expr)))
             (_ (syntax-violation 'table-view "expected column with value and optional edit" form field))))
+        (define (list-column fields)
+          (syntax-case fields ()
+            (() #'(table-column "" values))
+            (((v (row) expr)) (tag? #'v 'value)
+             #'(table-column "" (lambda (row) expr)))
+            (_ (syntax-violation 'list-view "expected (value (row) expression)" form))))
         (define (build props source key selection fields)
-          (with-syntax (((arg ...) props) (rows source) (key-of key)
+          (with-syntax ((widget (cadr form))
+                        (view (if list-view? #'(QListView) #'(QTableView)))
+                        ((arg ...) props) (rows source) (key-of key)
                         ((binding ...) selection)
-                        ((descriptor ...) (map descriptor fields)))
+                        ((descriptor ...) (if list-view? (list (list-column fields)) (map descriptor fields))))
             #'(widget
-                (make-table
+                (make-row-view view
                   (lambda () (let ((data rows)) (if (vector? data) (vector->list data) data)))
                   key-of (list descriptor ...) binding ...)
                 arg ...)))
@@ -66,21 +75,21 @@
             (_ (select props source #'values rest))))
         ;; Forward the ordinary widget prefix. A procedural call with a
         ;; rows thunk still accepts dynamically generated column descriptors.
-        (if (identifier? form)
-            #'make-table
-            (let loop ((args (cdr form)) (prefix '()))
-              (syntax-case args (properties)
-                (((tag source) rest ...)
-                 (tag? #'tag 'rows)
-                 (parse (reverse prefix) #'source #'(rest ...)))
-                (((properties entry ...) rest ...)
-                 (loop #'(rest ...) (cons #'(properties entry ...) prefix)))
-                (((tag . fields) rest ...)
-                 (memq (syntax->datum #'tag) '(on bind))
-                 (loop #'(rest ...) (cons #'(tag . fields) prefix)))
-                (_ (if (null? prefix)
-                       (with-syntax (((arg ...) args)) #'(make-table arg ...))
-                       (syntax-violation 'table-view "expected (rows expression)" form))))))))
+        (let loop ((args (cdddr form)) (prefix '()))
+          (syntax-case args ()
+            (((tag source) rest ...)
+             (tag? #'tag 'rows)
+             (parse (reverse prefix) #'source #'(rest ...)))
+            (((tag . fields) rest ...)
+             (memq (syntax->datum #'tag) '(properties on bind))
+             (loop #'(rest ...) (cons #'(tag . fields) prefix)))
+            (_ (cond
+                 (list-view?
+                  (with-syntax ((widget (cadr form)) ((arg ...) (cdddr form)))
+                    #'(widget (QListView) arg ...)))
+                 ((null? prefix)
+                  (with-syntax (((arg ...) args)) #'(make-table arg ...)))
+                 (else (syntax-violation 'table-view "expected (rows expression)" form))))))))
 
     (define (text value)
       (let ((port (open-output-string)))
@@ -91,11 +100,11 @@
     ;; equal? keys may be any Scheme values; #f is a valid key too.
     (define (snapshot rows-thunk key-proc columns)
       (let ((rows (rows-thunk)) (keys '()))
-        (unless (list? rows) (error "table-view: rows must be a Scheme list"))
+        (unless (list? rows) (error "rows must be a Scheme list"))
         (map (lambda (row)
                (let ((key (key-proc row)))
                  (when (member key keys)
-                   (error "table-view: duplicate row key" key))
+                   (error "duplicate row key" key))
                  (set! keys (cons key keys))
                  (cons key
                    (map (lambda (column)
@@ -109,7 +118,10 @@
 
     ;; Optional read/write procedures bind a list containing zero or one key.
     ;; Keeping absence separate from the key lets #f remain a valid identity.
-    (define (make-table rows-thunk key-proc columns . selection-binding)
+    (define (make-table . args)
+      (apply make-row-view (QTableView) args))
+
+    (define (make-row-view table rows-thunk key-proc columns . selection-binding)
       (unless (or (null? selection-binding)
                   (and (= (length selection-binding) 2)
                        (procedure? (car selection-binding))
@@ -120,8 +132,7 @@
                      (or (null? rest)
                          (and (column? (car rest)) (loop (cdr rest))))))
         (error "table-view: expected a nonempty list of table columns"))
-      (let* ((table (QTableView))
-             (model (QStandardItemModel 0 (length columns) table))
+      (let* ((model (QStandardItemModel 0 (length columns) table))
              (proxy (QSortFilterProxyModel table))
              (held (ref table))
              (read-selection (and (pair? selection-binding) (car selection-binding)))
@@ -252,9 +263,10 @@
             (.setEditTriggers table QAbstractItemView.NoEditTriggers))
         (.setSelectionBehavior table QAbstractItemView.SelectRows)
         (.setSelectionMode table QAbstractItemView.SingleSelection)
-        (.setSortIndicatorClearable (.horizontalHeader table) #t)
-        (.sortByColumn table -1 Qt.AscendingOrder)
-        (.setSortingEnabled table #t)
+        (when (is-a? table QTableView)
+          (.setSortIndicatorClearable (.horizontalHeader table) #t)
+          (.sortByColumn table -1 Qt.AscendingOrder)
+          (.setSortingEnabled table #t))
         (guard (condition
                  (else (cleanup) (.deleteLater table) (raise condition)))
           ;; Both the cache and its watcher belong to the view. A selection

@@ -12,7 +12,7 @@ import ocotillo_reactive as reactive
 
 PROGRAM = """
 (import (scheme base) (ocotillo python) (reactive) (reactive flow)
-        (reactive qt) (reactive qt table) (reactive qt live)
+        (reactive qt) (reactive qt live)
         (only PySide6.QtWidgets QApplication))
 
 (define app (QApplication.instance))
@@ -24,6 +24,9 @@ PROGRAM = """
   (application
     (window "Consumer"
       (properties (styleSheet (qss "base.qss" "local.qss"))))))
+
+(define items (table-view (lambda () '("One")) values (list (table-column "Item" values))))
+(unless (= 1 (.rowCount (.model items))) (error "Expected one table row"))
 
 (define-reactive volume 25)
 (define bar (slider volume))

@@ -5,6 +5,25 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `tabs`, `stack`, `tab-bar` and `tool-box` accept `(selection page)` for a
+  two-way page index. You can supply tab titles and tool box pages directly.
+- `list-view` accepts reactive rows, a stable key, an optional selection
+  and a display value. Selection follows the same key through refreshes.
+
+### Changed
+
+- **Breaking change for paired combo-box choices.** A nonempty list of
+  `(label . data)` pairs now binds item data by default. Add
+  `(bind currentIndex currentIndexChanged)` to keep storing an index.
+  Plain labels and mixed lists still use indexes.
+
+### Removed
+
+- **Breaking change.** Removed `(reactive qt table)`. Import `(reactive qt)`
+  for `table-view` and `table-column`. Existing table expressions stay the same.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

@@ -149,8 +149,7 @@ type a partial color before committing it.
 
 ;; Store the selected ID even if the labels or their order change.
 (define-reactive project 42)
-(combo-box '(("Desert" . 42) ("Forest" . 85)) project
-  (bind currentData currentIndexChanged))
+(combo-box '(("Desert" . 42) ("Forest" . 85)) project)
 ```
 
 ## Choose a Qt widget

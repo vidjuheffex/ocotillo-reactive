@@ -36,6 +36,7 @@ class Widget:
     args: str = ""
     make: str = ""
     default: tuple[str, str] | None = None
+    specialized: str = ""
     bind: tuple[str, str] | Literal["user"] | None = None
 
 
@@ -46,7 +47,8 @@ POLICIES = {
     "QCalendarWidget": Widget("calendar", bind=("selectedDate", "selectionChanged")),
     "QCheckBox": Widget("checkbox", "title", "QCheckBox (text title)", bind="user"),
     "QComboBox": Widget(
-        args="choices", make="make-combo choices", bind=("currentIndex", "currentIndexChanged")
+        args="choices state",
+        specialized="Pairs bind `currentData`, labels bind `currentIndex` via `currentIndexChanged`",
     ),
     "QCommandLinkButton": Widget(args="title", make="QCommandLinkButton (text title)"),
     "QDateEdit": Widget(bind=("date", "dateChanged")),
@@ -59,6 +61,7 @@ POLICIES = {
     "QLCDNumber": Widget(args="expression", default=("value", "expression")),
     "QLabel": Widget(args="expression", default=("text", "(text expression)")),
     "QLineEdit": Widget("text-field", bind=("text", "textEdited")),
+    "QListView": Widget(specialized="Optional `rows`, `key`, `selection` and `value`"),
     "QListWidget": Widget(args="choices", make="make-list-widget choices", bind="user"),
     "QPlainTextEdit": Widget("text-area", bind="user"),
     "QProgressBar": Widget(args="expression", default=("value", "expression")),
@@ -71,6 +74,8 @@ POLICIES = {
     "QSplitterHandle": Widget(
         args="orientation parent", make="QSplitterHandle orientation parent"
     ),
+    "QTabBar": Widget(specialized="Optional `(selection page)` binds `currentIndex`"),
+    "QToolBox": Widget(specialized="Optional `(selection page)` binds `currentIndex`"),
     "QTextBrowser": Widget(args="expression", default=("html", "expression")),
     "QTextEdit": Widget(bind="user"),
     "QTimeEdit": Widget(bind=("time", "timeChanged")),
@@ -101,6 +106,10 @@ def declaration(cls: type, policy: Widget) -> tuple[str, str, str]:
     meta = cls.staticMetaObject
     name = policy.name or scheme_name(cls.__name__)
     args = [name, *policy.args.split()]
+    if policy.specialized:
+        # The library supplies the constructor when its grammar or binding
+        # depends on the arguments. Keep the export, import and catalog here.
+        return f"({' '.join(args)})", policy.specialized, ""
     clauses = []
     behavior = ""
     signals = {
@@ -176,14 +185,14 @@ def regions() -> dict[str, str]:
         form, behavior, source = declaration(cls, POLICIES.get(name, Widget()))
         names.append(form[1:-1].split()[0])
         imports.append(name)
-        definitions.append(source)
+        if source:
+            definitions.append(source)
         catalog.append(f"| `{form}` | `{name}` | {behavior} |")
     if len(set(names)) != len(names):
         raise ValueError("Duplicate Scheme constructor")
     catalog.extend(["", "## Specialized constructors", ""])
     for name, form in HANDWRITTEN.items():
-        module = "reactive qt table" if name == "QTableView" else "reactive qt"
-        catalog.append(f"- `{form}` uses `{name}` from `({module})`.")
+        catalog.append(f"- `{form}` uses `{name}` from `(reactive qt)`.")
     catalog.extend([
         "",
         "The library also provides `image`, `password-field`, `separator`, `action`",

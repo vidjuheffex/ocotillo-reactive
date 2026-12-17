@@ -191,7 +191,7 @@ arguments with optional `properties`, `bind` and `on` clauses.
 | `(text-field state)`, `(password-field state)` | QLineEdit. By default user edits update state immediately via `textEdited`. The password field masks its text. |
 | `(text-area state)` | QPlainTextEdit bound to `plainText`. |
 | `(checkbox title state)`, `(radio-button title state)` | Bind a boolean to `checked`. Qt handles radio button exclusivity. |
-| `(combo-box choices state)` | A fixed list of choices. The default binding uses the zero-based index, with −1 for no selection. |
+| `(combo-box choices state)` | A list of `(label . data)` pairs binds the selected data. Plain labels bind the zero-based index, with −1 for no selection. |
 | `(list-widget choices state)` | A fixed list of labels with a reactive zero-based row index. |
 | `(date-edit state)`, `(calendar state)`, `(time-edit state)`, `(date-time-edit state)` | Bind a QDate, QTime or QDateTime as appropriate. |
 | `(font-combo-box state)`, `(key-sequence-edit state)` | Bind a QFont or QKeySequence. |
@@ -232,8 +232,9 @@ pair of start and finish signals.
 (slider level (properties (tracking #f)))                 ; update on release
 ```
 
-For a combo box, pass a list of labels or `(label . data)` pairs. Choose
-the type of state that makes sense for the application.
+A combo box uses item data when every choice is a pair. Plain labels,
+mixed lists and empty lists keep index binding. Use an explicit binding
+to select by index or text even when the choices carry data.
 
 ```scheme
 (define choices '(("Small" . 101) ("Large" . 205)))
@@ -241,9 +242,9 @@ the type of state that makes sense for the application.
 (define-reactive size "Large")
 (define-reactive size-id 205)
 
-(combo-box choices index)
+(combo-box choices size-id)
+(combo-box choices index (bind currentIndex currentIndexChanged))
 (combo-box choices size (bind currentText currentTextChanged))
-(combo-box choices size-id (bind currentData currentIndexChanged))
 ```
 
 For `currentData`, use unique Qt-compatible values such as integers or
@@ -253,6 +254,32 @@ ID clears the selection and leaves the model value intact.
 A constructor with one two-way binding can switch the bound property.
 If a custom constructor declares several, the short form matches the
 property name. Each default accepts one override.
+
+### Lists of records
+
+Use `list-view` for changing data. It shares the [table](tables.md) rules
+for rows, keys and single selection. In this example, choosing Bo sets
+`person-id` to `8`. If Bo moves to the first row, Bo stays selected.
+
+```scheme
+(import (scheme base) (reactive) (reactive qt))
+
+(define-reactive people '((7 "Ada") (8 "Bo")))
+(define-reactive person-id 7)
+
+(application
+  (list-view
+    (rows people)
+    (key car)
+    (selection person-id)
+    (value (person) (cadr person))))
+```
+
+Pass a list or vector to `rows`. Each key must be unique. Removing the
+selected key clears the selection to `#f`. Omit `selection` to let the
+view track selection locally. For unique strings, `(list-view (rows names))`
+uses each string as both key and label. Without `rows`, `(list-view)`
+still creates a native QListView for use with your own Qt model.
 
 ### Define a binding
 
@@ -304,17 +331,33 @@ the same token merge. Returning to the starting value removes the step.
 | `(scroll-area child)` | One resizable child inside a QScrollArea. |
 | `(tabs (title page) ...)` | A QTabWidget with a title per page. |
 
-Put properties and handlers before the children. For example, bind the
-current tab to an integer and compose a form inside it.
+Put properties and handlers before the children. For `tabs`, `stack`,
+`tab-bar` and `tool-box`, an optional `(selection page)` binds the zero-based
+page index in both directions. This is shorthand for
+`(bind currentIndex currentChanged page)`.
 
 ```scheme
 (define-reactive page 0)
 (define-reactive name "")
 (tabs
-  (bind currentIndex currentChanged page)
+  (selection page)
   ("Profile" (form ("Name" (text-field name))))
   ("Preview" (label name)))
 ```
+
+A separate tab bar and stack can share one variable. Clicking Preview
+sets `page` to `1` and switches the visible widget. Setting `page` to `0`
+returns both controls to Profile.
+
+```scheme
+(column
+  (tab-bar (selection page) "Profile" "Preview")
+  (stack (selection page) (text-field name) (label name)))
+```
+
+`tool-box` takes the same `(title widget)` pairs as `tabs`. Supply the pages
+at construction so Qt can apply the initial selection. The empty
+`(tab-bar)` and `(tool-box)` forms remain available for manual population.
 
 `(with-painter (painter device) body ...)` creates a QPainter for the device
 and ends it when the body exits, including on error. The [lighting

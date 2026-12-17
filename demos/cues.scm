@@ -1,7 +1,6 @@
 ;; An editable lighting rehearsal. The operator can advance the cue or
 ;; let the sequence play on Qt's clock, then stop it mid-cue.
 (import (scheme base) (ocotillo python) (reactive) (reactive qt)
-        (reactive qt table)
         (only PySide6.QtCore Qt QTimer)
         (only PySide6.QtGui QBrush QColor QLinearGradient QPainter QPainterPath QPixmap))
 

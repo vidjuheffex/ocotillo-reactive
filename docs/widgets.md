@@ -12,7 +12,7 @@ An empty default behavior column leaves configuration to the caller.
 | `(checkbox title state)` | `QCheckBox` | `checked` via `toggled` |
 | `(color-dialog)` | `QColorDialog` |  |
 | `(column-view)` | `QColumnView` |  |
-| `(combo-box choices state)` | `QComboBox` | `currentIndex` via `currentIndexChanged` |
+| `(combo-box choices state)` | `QComboBox` | Pairs bind `currentData`, labels bind `currentIndex` via `currentIndexChanged` |
 | `(command-link-button title)` | `QCommandLinkButton` |  |
 | `(date-edit state)` | `QDateEdit` | `date` via `dateChanged` |
 | `(date-time-edit state)` | `QDateTimeEdit` | `dateTime` via `dateTimeChanged` |
@@ -34,7 +34,7 @@ An empty default behavior column leaves configuration to the caller.
 | `(lcd-number expression)` | `QLCDNumber` | Displays `value` |
 | `(label expression)` | `QLabel` | Displays `text` |
 | `(text-field state)` | `QLineEdit` | `text` via `textEdited` |
-| `(list-view)` | `QListView` |  |
+| `(list-view)` | `QListView` | Optional `rows`, `key`, `selection` and `value` |
 | `(list-widget choices state)` | `QListWidget` | `currentRow` via `currentRowChanged` |
 | `(main-window)` | `QMainWindow` |  |
 | `(mdi-area)` | `QMdiArea` |  |
@@ -54,13 +54,13 @@ An empty default behavior column leaves configuration to the caller.
 | `(splash-screen)` | `QSplashScreen` |  |
 | `(splitter-handle orientation parent)` | `QSplitterHandle` |  |
 | `(status-bar)` | `QStatusBar` |  |
-| `(tab-bar)` | `QTabBar` |  |
+| `(tab-bar)` | `QTabBar` | Optional `(selection page)` binds `currentIndex` |
 | `(table-widget)` | `QTableWidget` |  |
 | `(text-browser expression)` | `QTextBrowser` | Displays `html` |
 | `(text-edit state)` | `QTextEdit` | `html` via `textChanged` |
 | `(time-edit state)` | `QTimeEdit` | `time` via `timeChanged` |
 | `(tool-bar)` | `QToolBar` |  |
-| `(tool-box)` | `QToolBox` |  |
+| `(tool-box)` | `QToolBox` | Optional `(selection page)` binds `currentIndex` |
 | `(tool-button title)` | `QToolButton` | Displays `text` |
 | `(tree-view)` | `QTreeView` |  |
 | `(tree-widget)` | `QTreeWidget` |  |
@@ -77,7 +77,7 @@ An empty default behavior column leaves configuration to the caller.
 - `splitter` uses `QSplitter` from `(reactive qt)`.
 - `stack` uses `QStackedWidget` from `(reactive qt)`.
 - `tabs` uses `QTabWidget` from `(reactive qt)`.
-- `table-view` uses `QTableView` from `(reactive qt table)`.
+- `table-view` uses `QTableView` from `(reactive qt)`.
 
 The library also provides `image`, `password-field`, `separator`, `action`
 and the [layout forms](controls.md#containers-and-painting).

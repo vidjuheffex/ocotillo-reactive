@@ -1,11 +1,13 @@
 # Reactive tables
 
-Import `(reactive qt table)` alongside `(reactive qt)`. The declarative
+`(reactive qt)` exports `table-view` and `table-column`. The declarative
 form accepts a reactive list or vector of rows. Give `key` a procedure that
 returns a unique stable key for each row. By default the row itself is the
 key. The optional `selection` variable holds one key or `#f` for no selection.
 
 ```scheme
+(import (scheme base) (reactive) (reactive qt))
+
 (define-reactive titles '#("House lights" "Blue hour"))
 (define-reactive order '#(0 1))
 (define-reactive cue 0)
