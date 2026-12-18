@@ -1,7 +1,7 @@
 # Background work
 
-`(reactive qt)` provides both `async` and `await`. Use them in an ordinary
-signal handler or in a procedure it calls.
+`(reactive qt)` provides both `async` and `await`. Use them in a signal handler,
+an [on-mount handler](controls.md#initialize-a-widget) or a procedure either calls.
 
 ```scheme
 (import (scheme base) (only (srfi 18) thread-sleep!)
@@ -39,7 +39,7 @@ The underlying work can still finish and have external side effects. Other
 clicks can start new work while a handler is waiting. Disable the button
 while busy if the application allows only one request at a time.
 
-Outside a Reactive Qt signal handler, waiting for a future uses Ocotillo's
+Outside a Reactive Qt handler, waiting for a future uses Ocotillo's
 ordinary blocking `await`. In particular, a wait at application startup can
 delay the first window. Use the `await` provided by `(reactive qt)` for Qt
 handlers. Importing another `await` over that binding can bypass Qt delivery.

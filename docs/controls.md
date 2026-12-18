@@ -2,7 +2,7 @@
 
 `(reactive qt)` is in `qt/src/ocotillo_reactive_qt/scheme/reactive/qt.sld`.
 The widget forms return native PySide6 widgets. Each accepts an optional
-`(properties ...)` block followed by `(bind ...)` clauses and `(on ...)` handlers.
+`(properties ...)` block followed by `(bind ...)` clauses and `(on ...)` or `(on-mount ...)` handlers.
 Layout children come last.
 
 | Form | Behavior |
@@ -171,6 +171,30 @@ Widget watches and signal handlers stop on Qt destruction or live-view
 disposal. A plain `watch` now also registers its stop procedure with the
 current `on-dispose` scope. You can still call the returned procedure to stop
 it early. Outside a disposal scope a plain watch lasts until stopped.
+
+## Initialize a widget
+
+Place `(on-mount body ...)` after properties and before children to run once
+on the next Qt event loop turn. It runs in the same batch and supports the
+same [async waits](async.md) as a signal handler. Hiding and showing the
+widget again does not repeat it.
+
+```scheme
+(define-reactive loaded? #f)
+(define-reactive tasks '())
+
+(column
+  (on-mount
+    (unless loaded?
+      (set! tasks (await (async (fetch-tasks))))
+      (set! loaded? #t)))
+  (label (if loaded? (number->string (length tasks)) "Loading…")))
+```
+
+Here `fetch-tasks` is your read procedure. Each rebuilt view schedules its
+own mount. Retaining `loaded?` across [live edits](live.md) prevents a second
+fetch once the first succeeds. Disposal cancels a queued mount and drops
+pending results. Work that has already started can still finish.
 
 ## Controls and bindings
 

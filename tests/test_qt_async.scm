@@ -138,5 +138,40 @@
 (pump-until (lambda () current-result))
 (test-eq "another view receives the shared result" 'shared current-result)
 (test-assert "disposing a view withdraws only its wait" (not retired-result))
+;; Mount runs on the next Qt turn and can suspend just like a click.
+(define mount-gate (Event))
+(define mount-count 0)
+(define mounted
+  (column
+    (on-mount
+      (set! mount-count (+ mount-count 1))
+      (set! phase "starting")
+      (when (await (async (.wait mount-gate 2)))
+        (set! phase "mounted")))
+    (label phase)))
+(test-equal "mount deferred" 0 mount-count)
+(QCoreApplication.processEvents)
+(test-equal "mount yields to Qt" "starting" (.text indicator))
+(.set mount-gate)
+(pump-until (lambda () (equal? "mounted" (.text indicator))))
+(.show mounted)
+(.hide mounted)
+(.show mounted)
+(QCoreApplication.processEvents)
+(test-equal "show does not remount" 1 mount-count)
+(.close mounted)
+
+(define mount-stops '())
+(define retired
+  (parameterize ((on-dispose (lambda (stop) (set! mount-stops (cons stop mount-stops)))))
+    (label "Retired" (on-mount (set! stale #t)))))
+(for-each (lambda (stop) (stop)) mount-stops)
+(define destroyed (button "Gone" (on-mount (set! stale #t))))
+(.deleteLater destroyed)
+(QCoreApplication.sendPostedEvents None QEvent.DeferredDelete)
+(test-error "failed configuration" #t
+  (widget retired (on-mount (set! stale #t)) (on noSuchSignal () #f)))
+(QTest.qWait 20)
+(test-assert "retired, destroyed and failed widgets cannot mount" (not stale))
 (test-end "qt-async")
 (exit (test-exit-code (test-runner-current)))

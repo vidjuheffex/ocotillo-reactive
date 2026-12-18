@@ -164,7 +164,10 @@ class ReloadTest(unittest.TestCase):
             # behind. A successful edit can remove the stylesheet altogether.
             current = window.centralWidget()
             program.write_text(
-                '(import (scheme base) (reactive qt)) '
+                '(import (scheme base) (reactive qt) (ocotillo python) '
+                '        (only PySide6.QtWidgets QApplication)) '
+                '(define pending (label "Rejected" (on-mount '
+                '  (.setProperty (QApplication.instance) "failedMount" #t)))) '
                 '(application (properties (styleSheet "QLabel { color: red; }")) '
                 '(error "failed to build window"))'
             )
@@ -173,9 +176,13 @@ class ReloadTest(unittest.TestCase):
             self.assertEqual(QApplication.instance().styleSheet(), original)
             program.write_text(
                 '(import (scheme base) (reactive qt)) '
-                '(application (window "Plain" (label "Default appearance")))'
+                '(import (reactive)) '
+                '(define-reactive status "waiting") '
+                '(application (window "Plain" (on-mount (set! status "mounted")) '
+                '  (label status)))'
             )
-            wait_for(lambda: window.windowTitle() == "Plain")
+            wait_for(lambda: window.windowTitle() == "Plain" and label() == "mounted")
+            self.assertIsNone(QApplication.instance().property("failedMount"))
             self.assertEqual(QApplication.instance().styleSheet(), "")
 
             # A file selected after startup also belongs to this live panel.

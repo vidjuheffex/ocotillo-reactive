@@ -13,10 +13,10 @@ key. The optional `selection` variable holds one key or `#f` for no selection.
 (define-reactive cue 0)
 
 (table-view
-  (properties (minimumWidth 350))
+  (properties (minimumWidth 350) (verticalHeaderVisible #f) (rowHeight 30))
   (rows order)
   (selection cue)
-  (column "Cue name"
+  (column "Cue name" (width 'stretch)
     (value (id) (vector-ref titles id))
     (edit (id text)
       (unless (string=? text "")
@@ -32,10 +32,17 @@ values to reactive state. Leaving state unchanged restores the previous
 cell value. Columns without an editor stay read-only. Editable numeric
 values sort numerically. A selection change reuses the cached rows.
 
+Use `verticalHeaderVisible` to show or hide the row numbers and `rowHeight`
+to set the default row height in positive pixels. Both properties follow
+reactive expressions. Place an optional `width` before the column's `value`.
+Stretch columns share the available space. A positive integer such as
+`(width 80)` sets the initial width in pixels. Users can resize that column
+and row updates preserve the new width. Omit `width` for Qt's default.
+
 For dynamic columns use the procedural form
 `(table-view rows-thunk key-proc columns)` and
-`(table-column title accessor [sort-accessor [editor]])`. Use `#f` in the
-sort position for default sorting with an editor. The rows thunk must
+`(table-column title accessor [sort-accessor [editor [width]]])`.
+Use `#f` for omitted options, as in `(table-column "Name" car #f #f 'stretch)`. The rows thunk must
 return a Scheme list. Each accessor receives a row. Read-only cells use
 `display` for text. An optional sort accessor supplies a typed Qt sort value.
 Click headers to sort. Clearing the sort restores the supplied list order.
@@ -52,7 +59,7 @@ preserved across reorder, refresh, and sorting when present. When that key is
 absent, **both selection and current index are cleared**. A cell update keeps
 the existing rows. Use keys for identity because indexes can change on moves.
 The watch stops on view destruction or construction-scope `on-dispose`.
-The library imposes no application-specific editing, sizing, or playback policy.
+The library imposes no application-specific editing or playback policy.
 
 To bind selection to application state, pass two additional procedures in this form.
 `(table-view rows-thunk key-proc columns selection-read selection-write!)`.

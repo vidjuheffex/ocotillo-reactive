@@ -26,7 +26,7 @@
           (only (scheme cxr) caddr cdddr)
           (only (scheme list) span any every filter partition)
           (srfi 211 syntax-case)
-          (only PySide6.QtCore QObject Qt)
+          (only PySide6.QtCore QObject Qt QTimer)
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
           (rename (only (reactive flow) await) (await flow-await))
@@ -52,7 +52,7 @@
                 QTableWidget QTextBrowser QTextEdit QTimeEdit QToolBar QToolBox QToolButton
                 QTreeView QTreeWidget QUndoView QWidget QWizard QWizardPage
                 ;; END generated imports
-                QApplication QHBoxLayout QVBoxLayout QGridLayout QFormLayout
+                QApplication QTableView QHBoxLayout QVBoxLayout QGridLayout QFormLayout
                 QPushButton QGroupBox QStackedWidget QSplitter QScrollArea QTabWidget))
   (begin
     ;; Widgets need a QApplication even in a panel built without (application ...).
@@ -211,12 +211,20 @@
     (define (property-writer key)
       (let ((name (str (symbol->string key))))
         (lambda (target value)
-          ;; setProperty also returns false for successful dynamic properties
-          ;; such as class. Only a declared property can reject a write.
-          (unless (.setProperty target name (if (string? value) (str value) value))
-            (if (>= (.indexOfProperty (.metaObject target) name) 0)
-                (error "widget: cannot set Qt property" key value)
-                (when (is-a? target QWidget) (repolish! target)))))))
+          (cond
+            ;; These two settings live on the table's vertical header.
+            ((and (eq? key 'verticalHeaderVisible) (is-a? target QTableView))
+             (.setVisible (.verticalHeader target) value))
+            ((and (eq? key 'rowHeight) (is-a? target QTableView))
+             (unless (and (exact-integer? value) (positive? value))
+               (error "rowHeight: expected a positive integer" value))
+             (.setDefaultSectionSize (.verticalHeader target) value))
+            ;; setProperty also returns false for successful dynamic properties
+            ;; such as class. Only a declared property can reject a write.
+            ((not (.setProperty target name (if (string? value) (str value) value)))
+             (if (>= (.indexOfProperty (.metaObject target) name) 0)
+                 (error "widget: cannot set Qt property" key value)
+                 (when (is-a? target QWidget) (repolish! target))))))))
 
     ;; Once a sheet is installed Qt reports an unnamed proxy style. Remember
     ;; the underlying style so live edits can remove a later style override.
@@ -263,12 +271,23 @@
       (let ((connection (.connect signal callback)))
         ((on-dispose) (lambda () (QObject.disconnect connection)))))
 
+    (define (make-handler target)
+      (let ((slot (qt-Handler target (lambda (step) (batch (step))))))
+        ((on-dispose) (lambda () (.close slot)))
+        slot))
+
     ;; PySide chooses signal overloads from the connected procedure's arity.
     ;; Keep the original argument list and suspend only its body.
     (define (connect! target handler)
-      (let ((slot (qt-Handler target (lambda (step) (batch (step))))))
-        ((on-dispose) (lambda () (.close slot)))
-        (connect-signal! (attribute-ref target (car handler)) ((cdr handler) slot))))
+      (connect-signal! (attribute-ref target (car handler))
+                       ((cdr handler) (make-handler target))))
+
+    ;; Qt drops the timer on destruction. A retired live view can outlast
+    ;; its scope, so use the same closeable handler as a signal.
+    (define (mount callback)
+      (lambda (target)
+        (let ((run (make-handler target)))
+          (QTimer.singleShot 0 target (lambda () (run callback))))))
 
     ;; Preserve callback waits in explicit flows. A future suspends only the
     ;; current signal handler, with ordinary SRFI 290 behavior elsewhere.
@@ -355,7 +374,7 @@
                (pair? part) (eq? (syntax->datum (car part)) 'selection)))
         (define (handler? part)
           (or (page-selection? part)
-              (and (pair? part) (memq (syntax->datum (car part)) '(on bind)))))
+              (and (pair? part) (memq (syntax->datum (car part)) '(on bind on-mount)))))
         (define (property-block? part)
           (syntax-case part (properties)
             ((properties . _) #t)
@@ -385,6 +404,10 @@
             ((_ . rest) (page-selection? part)
              (syntax-violation kind "expected (selection state)" form part))
             ((tag . rest) (eq? (syntax->datum #'tag) 'bind) (binding-clause part))
+            ((tag body more ...) (eq? (syntax->datum #'tag) 'on-mount)
+             #'(mount (lambda () body more ...)))
+            ((tag) (eq? (syntax->datum #'tag) 'on-mount)
+             (syntax-violation kind "expected (on-mount body ...)" form part))
             ((_ signal () body more ...)
              (identifier? #'signal)
              #'(cons 'signal (lambda (run) (lambda ignored (run (lambda () body more ...))))))
@@ -425,7 +448,7 @@
             (when (and (pair? body)
                        (or (eq? kind 'widget)
                            (and (eq? kind 'button) (pair? signals))))
-              (syntax-violation kind "expected only bind or on clauses" form))
+              (syntax-violation kind "expected only bind, on or on-mount clauses" form))
             (when (and (memq kind '(application scroll-area)) (not (= (length body) 1)))
               (syntax-violation kind "expected exactly one child" form))
             (with-syntax ((make (constructor input body))

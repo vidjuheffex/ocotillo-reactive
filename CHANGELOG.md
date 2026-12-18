@@ -5,6 +5,16 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Qt widgets accept `(on-mount body ...)` to run once on the next Qt event
+  loop turn. Mount handlers support `async` and `await`. Disposing the view
+  cancels queued handlers and discards pending results.
+- `table-view` accepts reactive `verticalHeaderVisible` and `rowHeight`
+  properties. Use `(width 'stretch)` to share available space or `(width 80)`
+  to set an initial column width in pixels. Row updates preserve manual
+  resizing. The procedural `table-column` form also accepts an optional width.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
