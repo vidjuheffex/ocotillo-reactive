@@ -1,13 +1,13 @@
 [project]
 name = "ocotillo-reactive-qt"
-version = "0.6.1"
+version = "0.6.2"
 description = "Native Qt Widgets, reactive bindings and live reload for Ocotillo Scheme"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.15"
 dependencies = [
-    "ocotillo-reactive==0.6.1",
+    "ocotillo-reactive==0.6.2",
     "ocotillo-scheme>=0.15.1",
     "greenlet>=3.3",
     "pyside6-essentials>=6.10",

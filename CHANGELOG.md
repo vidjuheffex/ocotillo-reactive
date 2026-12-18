@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-18
+
 ### Added
 
 - Set `layoutAlignment` on Qt containers to position their contents. Use
@@ -140,7 +142,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.4.0...v0.5.0
