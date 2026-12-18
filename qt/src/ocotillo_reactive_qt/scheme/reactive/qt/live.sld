@@ -54,26 +54,28 @@
                        (paint-ring layer angle) (.show layer) (.start tick)))
               (when (.isActive tick) (.start settle))))))
 
-    (define (attach-tools! window program resolve install!)
+    (define (attach-tools! window program resolve install! embedded?)
       (let* ((button (QToolButton window))
              (menu (QMenu button)) (diagnostic (.addAction menu "Watching source files"))
              (status (.statusBar window)) (shadow (QGraphicsDropShadowEffect button))
              (ring! (make-ring button)) (timer (QTimer window))
-             (watcher (QFileSystemWatcher window)))
+             (watcher (QFileSystemWatcher window)) (reset-panel? #f))
         (define (report error-text)
           (let* ((failed? (> (string-length error-text) 0))
                  (changed? (core-changed? program))
                  (warning? (or failed? changed?))
                  (message (str (string-append error-text
                             (if (and failed? changed?) "\n" "")
-                            (if changed? "State engine changed. Restart to apply." "")))))
+                            (cond ((not changed?) "")
+                                  (embedded? "State engine changed. Restart the host to apply.")
+                                  (else "State engine changed. Choose Restart process to apply."))))))
             (.setText diagnostic (if warning? message "Watching source files"))
             (.setProperty button "warning" warning?)
             (.unpolish (.style button) button)
             (.polish (.style button) button)
             (.setText button (if warning? "λ !" "λ"))
             (.setToolTip button (if warning? message "Development tools"))
-            (.showMessage status (cond (failed? "Build failed") (changed? "Restart needed")
+            (.showMessage status (cond (failed? "Build failed") (changed? "Process restart needed")
                                        (else "")))))
         (define (watched)
           (append (vector->list (.files watcher)) (vector->list (.directories watcher))))
@@ -86,8 +88,9 @@
           (if (is-a? (QApplication.activeModalWidget) QWidget)
               (.start timer)
               (let* ((result (parameterize ((watch-sheet! watch-sheet))
-                               (rebuild! program resolve)))
+                               (rebuild! program resolve reset-panel?)))
                      (paths (watch-paths program)))
+                (set! reset-panel? #f)
                 ;; Editors often replace a file on save, dropping its watch.
                 (for-each watch-path! paths)
                 (for-each (lambda (file)
@@ -111,8 +114,12 @@
         (.setObjectName menu "devMenu")
         (.setEnabled diagnostic #f)
         (.addSeparator menu)
-        (.addAction menu "Restart with fresh state"
-          (lambda args (guard (e (else (report (str e)))) (restart))))
+        (.addAction menu "Restart panel"
+          (lambda args (set! reset-panel? #t) (refresh)))
+        ;; Only the standalone launcher owns the process.
+        (unless embedded?
+          (.addAction menu "Restart process"
+            (lambda args (guard (e (else (report (str e)))) (restart)))))
         (.setMenu button menu)
         ;; Parent the control to the persistent top-level host, not the
         ;; replaceable panel. DevToolsAnchor follows the central widget's
@@ -127,15 +134,16 @@
         (.connect timer.timeout refresh)
         (.connect watcher.fileChanged schedule)
         (.connect watcher.directoryChanged schedule)
+        (.connect window.destroyed (lambda args (dispose-program! program)))
         (refresh)
         window))
 
     ;; An embedded host keeps its window, event loop and stylesheet. Prepare
     ;; replacement panels before installing them so a failed edit is recoverable.
-    (define (watch-factory! window path name prepare!)
-      (attach-tools! window (open-panel-program path)
-        (lambda (env views) (prepare! (dict-ref env name)))
-        (lambda (install!) (install!))))
+    (define (watch-factory! window path name prepare! . session)
+      (attach-tools! window (apply open-panel-program path session)
+        (lambda (candidate views) (prepare! (item-ref candidate name)))
+        (lambda (install!) (install!)) #t))
 
     (define (open-live-window path . args)
       (let* ((program (apply open-program path args)) (window (QMainWindow))
@@ -148,7 +156,7 @@
           (lambda (view)
             (.setWindowTitle window (.windowTitle view))
             (.setCentralWidget window view)
-            (when first-view? (.adjustSize window) (set! first-view? #f))))
+            (when first-view? (.adjustSize window) (set! first-view? #f))) #f)
         (.show window)
         window))
 

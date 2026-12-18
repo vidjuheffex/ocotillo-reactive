@@ -35,7 +35,8 @@ def check_distributions(root):
         if k not in {"PYTHONPATH", "VIRTUAL_ENV", "R7RS_PATH", "AKKU_ENV"}
         and not k.startswith("OCOTILLO_")
     }
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    version = project["version"]
     python = root / "venv/bin/python"
     ocotillo = python.with_name("ocotillo")
 
@@ -57,7 +58,7 @@ def check_distributions(root):
             run(ocotillo, *args, suite, cwd=consumer)
 
     run("uv", "venv", "--python", sys.executable, root / "venv")
-    install("ocotillo-scheme>=0.14.8")
+    install(*project["dependencies"])
     with tarfile.open(DIST / "ocotillo-reactive-scheme.tar.gz") as archive:
         archive.extractall(root, filter="data")
     sources = root / f"ocotillo-reactive-{version}"

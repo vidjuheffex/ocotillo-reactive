@@ -2,12 +2,20 @@
 ;; On failure the candidate is disposed. On success the previous revision is
 ;; disposed. Only the newest remaining writer should control each setting.
 (define-library (reactive qt live settings)
-  (export current-settings scoped-writer)
+  (export current-settings scoped-writer present-ui)
   (import (scheme base) (ocotillo python)
+          (only PySide6.QtWidgets QApplication)
           (only (scheme list) filter)
           (only (reactive core) on-dispose))
   (begin
     (define current-settings (make-parameter #f))
+
+    ;; Keep the presentation hook stable when (reactive qt) itself reloads.
+    (define present-ui
+      (make-parameter
+        (lambda (widget)
+          (.show widget)
+          (.exec (QApplication.instance)))))
 
     (define (scoped-writer key target read write!)
       (let ((settings (current-settings)))

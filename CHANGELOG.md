@@ -7,6 +7,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Python hosts can call `ocotillo_reactive_qt.launch("panel.scm", *args)`
+  to open a Scheme panel. Add `live=True` to keep reactive state and pass
+  the same Python objects to each revision. Each window has its own
+  Ocotillo session, Scheme libraries and undo history.
+- The **λ** menu now offers **Restart panel** to reset the main file's
+  reactive state in place. Standalone apps also offer **Restart process**
+  for a fresh interpreter.
 - Qt widgets accept `(on-mount body ...)` to run once on the next Qt event
   loop turn. Mount handlers support `async` and `await`. Disposing the view
   cancels queued handlers and discards pending results.
@@ -14,6 +21,12 @@ and [Semantic Versioning](https://semver.org/).
   properties. Use `(width 'stretch)` to share available space or `(width 80)`
   to set an initial column width in pixels. Row updates preserve manual
   resizing. The procedural `table-column` form also accepts an optional width.
+
+### Changed
+
+- Both packages now require `ocotillo-scheme>=0.15.0`. Live reload uses
+  Ocotillo's session API to watch transitive Scheme includes and validate
+  each new view before replacing the working one.
 
 ## [0.5.0] - 2026-12-17
 

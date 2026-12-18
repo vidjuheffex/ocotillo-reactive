@@ -15,7 +15,7 @@ from ocotillo.runtime.srfi18_runtime import SchemeTime
 class _Environment:
     """Keep Ocotillo's thread-local parameters and guards with their stack.
 
-    Greenlets preserve Python context variables. Ocotillo 0.14.8 stores its
+    Greenlets preserve Python context variables. Ocotillo stores its
     desktop Scheme environment in thread locals, so save that separately.
     Restore converted bindings directly to avoid calling converters twice.
     """

@@ -55,28 +55,26 @@ class CatalogTest(unittest.TestCase):
         catalog = (ROOT / "docs/widgets.md").read_text(encoding="utf-8")
         rows = re.findall(r"^\| `\(([^)]+)\)` \| `(Q\w+)`", catalog, re.MULTILINE)
         self.assertTrue(rows)
-        ocotillo.libraries.discover(ROOT / "tests/test_qt_widgets.scm")
-        session = ocotillo.Session({"__name__": "__main__"})
-        session.run("""
+        session = ocotillo.load(source="""
             (import (scheme base) (ocotillo python) (reactive) (reactive qt)
                     (only PySide6.QtCore Qt QDate QTime QDateTime)
                     (only PySide6.QtGui QFont QKeySequence)
                     (only PySide6.QtWidgets QRubberBand))
             (define owner (splitter))
-        """)
+        """, filename=ROOT / "tests/test_qt_widgets.scm")
         for signature, native in rows:
             with self.subTest(signature=signature):
                 name, *parameters = signature.split()
                 args = " ".join(ARGUMENTS[arg] for arg in parameters)
                 if name == "text-browser":
                     args = '"<b>test</b>"'
-                session.run(f"""
+                session.eval(f"""
                     (define instance
                       (let ()
                         (define-reactive initial {INITIAL.get(name, "1")})
                         ({name} {args} (properties (objectName "{name}")))))
                 """)
-                instance = session.env["instance"]
+                instance = session["instance"]
                 self.assertIsInstance(instance, getattr(QtWidgets, native))
                 self.assertEqual(instance.objectName(), name)
                 instance.deleteLater()

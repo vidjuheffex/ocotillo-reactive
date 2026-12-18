@@ -36,7 +36,9 @@ class EmbeddedMixerTest(unittest.TestCase):
             shutil.copy(demos / source.name, source)
             shutil.copytree(demos / "mixer", source.parent / "mixer")
             host = MixerWindow(dev=True, source=source)
-            self.addCleanup(host.close)
+            # Remove the watcher before the fixture directory disappears.
+            self.addCleanup(QCoreApplication.sendPostedEvents, None, QEvent.Type.DeferredDelete)
+            self.addCleanup(host.deleteLater)
             host.show()
             host.add_panel()
             tabs = host.tabs

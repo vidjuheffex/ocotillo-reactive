@@ -78,7 +78,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ocotillo-scheme", specifier = ">=0.14.8" }]
+requires-dist = [{ name = "ocotillo-scheme", specifier = ">=0.15.0" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ocotillo-reactive-qt", editable = "qt" }]
@@ -98,22 +98,22 @@ dependencies = [
 requires-dist = [
     { name = "greenlet", specifier = ">=3.3" },
     { name = "ocotillo-reactive", editable = "." },
-    { name = "ocotillo-scheme", specifier = ">=0.14.8" },
+    { name = "ocotillo-scheme", specifier = ">=0.15.0" },
     { name = "pyside6-essentials", specifier = ">=6.10" },
 ]
 
 [[package]]
 name = "ocotillo-scheme"
-version = "0.14.8"
+version = "0.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna" },
     { name = "pywhatwgurl" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5a/25/5094e31ae93b0cac25ae10fbd93016f1c1fe3de60fd977e55c57ad14a6dd/ocotillo_scheme-0.14.8.tar.gz", hash = "sha256:840abad3519ac0303cd493c70fe797f3f9dd21db9e43ad7041118030bdedb3e0", size = 611049, upload-time = "2026-12-16T22:48:33.737Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/8c/aa85dc8f9380777362d3cbf824fcc22661e5f07a8e2d09311c831ad0c4dd/ocotillo_scheme-0.15.0.tar.gz", hash = "sha256:ee19e730957eb387c268b4acbfb1558cc16e760fa3256264b4819786ad608905", size = 623030, upload-time = "2026-12-18T20:47:29.281Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/13/0c/6e06afb2d1af30c68071ed47b545515846f02a6424f8a390144cd5f82be5/ocotillo_scheme-0.14.8-py3-none-any.whl", hash = "sha256:c60ff740b602c197292b3a29f2dc74fa746eea049d969e13de637528ed704faf", size = 611475, upload-time = "2026-12-16T22:48:32.323Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/37/6f7aba23b88f224465012463daeb9457a7194c48443fda3ce401638c9b78/ocotillo_scheme-0.15.0-py3-none-any.whl", hash = "sha256:36aba9545bfa57690c2ac0d8a12600a53c5716edeae048b674576834980da098", size = 618838, upload-time = "2026-12-18T20:47:28.12Z" },
 ]
 
 [[package]]

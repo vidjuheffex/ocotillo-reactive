@@ -42,6 +42,21 @@ Each click updates the number of places and enables Undo.
       (on clicked () (undo)))))
 ```
 
+## Launch from Python
+
+Define a Scheme procedure named `panel` that takes the host's objects and
+returns a widget. Launch it from the host's GUI thread.
+
+```python
+from ocotillo_reactive_qt import launch
+launch("panel.scm", document)
+```
+
+Add `live=True` to reload on save. The launcher reuses the host's
+`QApplication` or starts one for you. See
+[Embedding in Python](https://vidjuheffex.github.io/ocotillo-reactive/embedding/)
+for a complete example.
+
 ## Share a value between controls
 
 Pick a date in either control and the other updates immediately.

@@ -27,7 +27,9 @@ class DevToolsAnchor(QObject):
         self.button = button
         self.margin = margin
         self._watched = set()
-        self._queued = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._reposition)
         self._watch(window)
         self.refresh()
 
@@ -42,12 +44,10 @@ class DevToolsAnchor(QObject):
         return False
 
     def refresh(self):
-        if not self._queued:
-            self._queued = True
-            QTimer.singleShot(0, self._reposition)
+        if not self._timer.isActive():
+            self._timer.start(0)
 
     def _reposition(self):
-        self._queued = False
         central = self.window.centralWidget()
         self._watch(central)
         if central is None or not self.button:

@@ -70,6 +70,33 @@ def main():
             check=True,
         )
 
+        # In a plain Python process launch must create QApplication, run its
+        # event loop, and return after the panel closes.
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QApplication
+
+        program.write_text("""
+            (import (scheme base) (reactive qt))
+            (define (panel ready)
+              (window "Wheel" (on-mount (ready))))
+        """, encoding="utf-8")
+        opened = []
+
+        def ready():
+            opened.extend(w.windowTitle() for w in QApplication.topLevelWidgets() if w.isVisible())
+            QApplication.closeAllWindows()
+
+        if QApplication.instance() is not None or qt.launch(program, ready) != 0:
+            raise RuntimeError("Expected launch to own the Qt event loop")
+        if opened != ["Wheel"]:
+            raise RuntimeError(f"Expected a visible Scheme panel, got {opened}")
+        # A failed live build leaves the diagnostic window open for edits.
+        # Bound that wait so packaging failures can be reported in CI.
+        QTimer.singleShot(5000, lambda: QApplication.exit(1))
+        if qt.launch(program, ready, live=True) != 0 or opened != ["Wheel", "Wheel"]:
+            raise RuntimeError("The live panel did not mount from the installed wheel")
+
 
 if __name__ == "__main__":
     main()

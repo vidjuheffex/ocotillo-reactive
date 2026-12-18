@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ocotillo
+from ocotillo_reactive import LIVE_DIR
 from PySide6.QtCore import QFileSystemWatcher, QPoint, QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton
 
@@ -30,13 +31,27 @@ class ReloadTest(unittest.TestCase):
                 "(import (scheme base) (rename (reactive) (define-reactive state))) "
                 "(begin (state value 7) (define (local) (state n 1) n)))"
             )
-            for mode in ("normal", "live", "normal"):
-                with self.subTest(mode=mode):
-                    subprocess.run(
-                        [sys.executable, __file__, "--probe", str(source), mode],
-                        check=True, cwd=root,
-                        env={**os.environ, "OCOTILLO_BUILD_DIR": str(root / "cache")},
+            for live in (False, True, False):
+                with self.subTest(live=live), patch.dict(
+                    os.environ, OCOTILLO_BUILD_DIR=str(root / "cache")
+                ):
+                    session = ocotillo.load(
+                        source="(import (scheme base) (reactive))",
+                        filename=root / "check.scm",
+                        library_path=[LIVE_DIR] if live else [],
                     )
+                    owners = []
+                    session["record!"] = owners.append
+                    session["load-probe!"] = lambda: session.eval(
+                        "(import (probe)) (define total (+ value (local)))"
+                    )
+                    session.eval("""
+                        (parameterize ((retain-cell (lambda (name make)
+                                                      (record! (binding-module)) (make))))
+                          (load-probe!))
+                    """)
+                    self.assertEqual(session["total"], 8)
+                    self.assertEqual(owners, ["probe"] if live else [])
 
     def test_live_edits(self):
         # The fixture must import its own editable copy of the Scheme modules.
@@ -58,15 +73,18 @@ class ReloadTest(unittest.TestCase):
                                 '(define prefix (if (= count 7) "$" "wrong"))))')
             program.write_text(program.read_text().replace("(only builtins format)",
                                "(currency) (only builtins format)").replace('"$"', "prefix"))
-            ocotillo.libraries.discover(program)
-            session = ocotillo.Session({"__name__": "__main__", "path": str(program)})
-            session.run("(import (scheme base) (reactive qt live)) "
-                        "(define host (open-live-window path))")
-            window = session.env["host"]
+            launcher = root / "dev.scm"
+            launcher.write_text(
+                '(import (scheme base) (scheme process-context) (reactive qt live)) '
+                '(define host (open-live-window (cadr (command-line))))'
+            )
+            ocotillo.run(launcher, [str(program)])
+            window = next(w for w in QApplication.topLevelWidgets() if w.isVisible())
             button = window.findChild(QToolButton, "devTools")
             self.assertEqual(button.accessibleName(), "Development tools")
             menu = button.menu()
             diagnostic = menu.actions()[0]
+            actions = {action.text(): action for action in menu.actions()}
             debounce = window.findChild(QTimer, "liveDebounce")
             animation = window.findChild(QTimer, "liveAnimation")
 
@@ -98,6 +116,16 @@ class ReloadTest(unittest.TestCase):
                 buttons = window.centralWidget().findChildren(QPushButton)
                 next(button for button in buttons if button.text() == title).click()
 
+            click("+")
+            self.assertEqual(label(), "$12.50")
+            previous = window.centralWidget()
+            geometry = window.geometry()
+            with patch("os.execv") as replace_process:
+                actions["Restart panel"].trigger()
+                replace_process.assert_not_called()
+            self.assertIsNot(window.centralWidget(), previous)
+            self.assertEqual(window.geometry(), geometry)
+            self.assertEqual(label(), "$0.00")
             click("+")
             self.assertEqual(label(), "$12.50")
             old = window.centralWidget()
@@ -145,6 +173,13 @@ class ReloadTest(unittest.TestCase):
                                             "(define-reactive discount 0)"))
             replacement.replace(program)
             wait_for(lambda: window.windowTitle() == "Updated Cart")
+            self.assertEqual(label(), "$12.50")
+            # The new initializer raises only when starting with fresh cells.
+            # A failed restart must leave the current view and its state usable.
+            current = window.centralWidget()
+            actions["Restart panel"].trigger()
+            self.assertIn("reran", diagnostic.text())
+            self.assertIs(window.centralWidget(), current)
             self.assertEqual(label(), "$12.50")
             currency.write_text(currency.read_text().replace('"$"', '"USD "')
                                 .replace("count 7)", "count 99)", 1))
@@ -211,7 +246,7 @@ class ReloadTest(unittest.TestCase):
             core.write_text(core.read_text() + "\n;; edit\n")
             wait_for(lambda: "State engine changed" in diagnostic.text())
             with patch("os.execv") as replace_process:
-                menu.actions()[-1].trigger()
+                actions["Restart process"].trigger()
                 replace_process.assert_called_once_with(
                     sys.executable, [sys.executable, *sys.orig_argv[1:]]
                 )
@@ -221,26 +256,5 @@ class ReloadTest(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--live-edit-fixture"]:
         ReloadTest().exercise_live_edits()
-    elif sys.argv[1:2] == ["--probe"]:
-        from ocotillo_reactive import LIBRARY_DIR, configure_live
-
-        source = Path(sys.argv[2])
-        live = sys.argv[3] == "live"
-        if live:
-            configure_live(source)
-        else:
-            ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR])
-        owners = []
-        session = ocotillo.Session({"__name__": "__main__", "record": owners.append})
-        def load_probe():
-            session.run("(import (probe)) (define total (+ value (local)))")
-
-        session.env["loadprobe"] = load_probe
-        session.run("(import (scheme base) (reactive)) "
-                    "(parameterize ((retain-cell (lambda (name make) "
-                    "(record (binding-module)) (make)))) (loadprobe))")
-        case = unittest.TestCase()
-        case.assertEqual(session.env["total"], 8)
-        case.assertEqual(owners, ["probe"] if live else [])
     else:
         unittest.main()

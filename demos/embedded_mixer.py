@@ -8,17 +8,7 @@ import ocotillo
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton, QTabWidget
 
-from ocotillo_reactive import LIBRARY_DIR, configure_live
-from ocotillo_reactive_qt import LIBRARY_DIR as QT_LIBRARY_DIR
-
-
-def panel_session(source, dev=False):
-    """Locate Scheme libraries beside the panel and in the installed package."""
-    if dev:
-        configure_live(source, QT_LIBRARY_DIR)
-    else:
-        ocotillo.libraries.discover(source, library_path=[LIBRARY_DIR, QT_LIBRARY_DIR])
-    return ocotillo.Session()
+from ocotillo_reactive import LIVE_DIR
 
 
 class MixerWindow(QMainWindow):
@@ -27,9 +17,12 @@ class MixerWindow(QMainWindow):
     def __init__(self, dev=False, source=None):
         super().__init__()
         source = source or Path(__file__).with_name("embedded-mixer.scm")
-        session = panel_session(source, dev)
-        session.run("(import (scheme base) (mixer document)) (define newdocument make-mixer-document)")
-        self.make_document = session.env["newdocument"]
+        session = ocotillo.load(
+            source="(import (mixer document))",
+            filename=source,
+            library_path=[LIVE_DIR] if dev else [],
+        )
+        self.make_document = session["make-mixer-document"]
         self.make_panel = None
         self.setWindowTitle("Embedded mixers")
         self.tabs = QTabWidget()
@@ -44,11 +37,11 @@ class MixerWindow(QMainWindow):
         new_panel.clicked.connect(self.add_panel)
         self.addToolBar("Mixers").addWidget(new_panel)
         if dev:
-            session.run("(import (scheme base) (reactive qt live)) (define attach watch-factory!)")
-            session.env["attach"](self, str(source), "mixer", self.prepare_reload)
+            session.eval("(import (reactive qt live))")
+            session["watch-factory!"](self, str(source), "mixer", self.prepare_reload, session)
         else:
-            session.run(source.read_text(encoding="utf-8"), source)
-            self.make_panel = session.env["mixer"]
+            session.load(source)
+            self.make_panel = session["mixer"]
             self.add_panel()
 
     def build_panel(self, factory, name, document=None):

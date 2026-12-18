@@ -35,7 +35,7 @@
           (prefix ocotillo_reactive_qt.handlers qt-)
           (reactive qt stylesheets)
           (only (reactive qt rows) row-view make-table table-column)
-          (only (reactive qt live settings) scoped-writer)
+          (only (reactive qt live settings) scoped-writer present-ui)
           (only types NoneType)
           (only weakref ref)
           (only PySide6.QtGui QPainter QAction QPixmap)
@@ -282,12 +282,14 @@
       (connect-signal! (attribute-ref target (car handler))
                        ((cdr handler) (make-handler target))))
 
-    ;; Qt drops the timer on destruction. A retired live view can outlast
-    ;; its scope, so use the same closeable handler as a signal.
+    ;; Parent the timer to the widget so closing before the first event
+    ;; releases the Python callback and any host objects it captured.
     (define (mount callback)
       (lambda (target)
-        (let ((run (make-handler target)))
-          (QTimer.singleShot 0 target (lambda () (run callback))))))
+        (let ((run (make-handler target)) (timer (QTimer target)))
+          (.setSingleShot timer #t)
+          (.connect timer.timeout (lambda () (.deleteLater timer) (run callback)))
+          (.start timer 0))))
 
     ;; Preserve callback waits in explicit flows. A future suspends only the
     ;; current signal handler, with ordinary SRFI 290 behavior elsewhere.
@@ -792,14 +794,6 @@
     (define (notify message)
       (wait-for (lambda () (make-dialog message #f "OK" #f))
                 (lambda (dialog) #t)))
-
-    ;; (application widget) is the program's user interface. It shows the
-    ;; widget and runs Qt's event loop, and returns when the window is closed.
-    (define present-ui
-      (make-parameter
-        (lambda (widget)
-          (.show widget)
-          (.exec qt-app))))
 
     (define (present! widget)
       (set! title-of-ui (.windowTitle widget))
