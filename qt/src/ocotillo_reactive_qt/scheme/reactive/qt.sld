@@ -6,7 +6,7 @@
 ;;     (on clicked () (refresh!)))
 
 (define-library (reactive qt)
-  (export application present-ui window column row button widget properties qss enabled-when
+  (export application present-ui window column row space stretch button widget properties qss enabled-when
           define-widget bind-property! with-painter password-field image separator
           group-box grid form stack splitter scroll-area tabs table-view table-column
           ;; BEGIN generated exports
@@ -67,13 +67,49 @@
         (display value port)
         (str (get-output-string port))))
 
+    ;; Spacers are layout instructions. Each use creates a native item and
+    ;; gives its containing widget ownership of any reactive subscription.
+    (define-record-type <spacer>
+      (make-spacer entry) spacer? (entry spacer-entry))
+
+    (define (widget-child child)
+      (when (spacer? child)
+        (error "space and stretch require a row, column, window or group-box"))
+      child)
+
+    (define (spacer-writer kind)
+      (let ((item #f))
+        (lambda (target n)
+          (unless (and (exact-integer? n) (>= n 0))
+            (error (if (eq? kind 'space)
+                       "space: expected a nonnegative integer size"
+                       "stretch: expected a nonnegative integer factor") n))
+          (let ((layout (.layout target)))
+            (cond
+              ((not item)
+               (if (eq? kind 'space) (.addSpacing layout n) (.addStretch layout n))
+               (set! item (.itemAt layout (- (.count layout) 1))))
+              ((eq? kind 'stretch)
+               ;; A sibling may have been removed since installation.
+               (.setStretch layout (.indexOf layout item) n))
+              (else
+                (let ((policy (.sizePolicy item)) (row? (is-a? layout QHBoxLayout)))
+                  (.changeSize item (if row? n 0) (if row? 0 n)
+                               (.horizontalPolicy policy) (.verticalPolicy policy))
+                  (.invalidate layout))))))))
+
     ;; A row or a column has no margin of its own, so that its children
     ;; start where the widgets beside it do.
     (define (pack widget layout children)
       (.setLayout widget layout)
       (.setContentsMargins layout 0 0 0 0)
       (.setSpacing layout 12)
-      (for-each (lambda (child) (.addWidget layout child)) children)
+      (for-each
+        (lambda (child)
+          (if (spacer? child)
+              (install-property! widget spacer-writer (spacer-entry child))
+              (.addWidget layout child)))
+        children)
       widget)
 
     (define (make-group title . children)
@@ -168,6 +204,26 @@
     (define-record-type <property-binding>
       (property-binding read) property-binding? (read property-reader))
 
+    ;; Properties and spacer arguments follow the same evaluation rules.
+    (define-syntax property-entry
+      (lambda (form)
+        (syntax-case form (quote)
+          ((_ key (quote datum)) #'(cons 'key (quote datum)))
+          ((_ key value)
+           (let ((v (syntax->datum #'value)))
+             (if (or (string? v) (number? v) (boolean? v) (char? v))
+                 #'(cons 'key value)
+                 #'(cons 'key (property-binding (lambda () value)))))))))
+
+    (define-syntax space
+      (syntax-rules ()
+        ((_ size) (make-spacer (property-entry space size)))))
+
+    (define-syntax stretch
+      (syntax-rules ()
+        ((_) (stretch 0))
+        ((_ factor) (make-spacer (property-entry stretch factor)))))
+
     ;; A name contributes an existing alist. Literal values stay ordinary
     ;; data so they can be installed without a subscription.
     (define-syntax properties
@@ -178,15 +234,9 @@
             ((include expression) #'expression)
             ((quote _) (syntax-violation 'properties "expected (name value)" form entry))
             ((quasiquote _) (syntax-violation 'properties "expected (name value)" form entry))
-            ((key (quote datum))
-             (identifier? #'key)
-             #'(list (cons 'key (quote datum))))
             ((key value)
              (identifier? #'key)
-             (let ((v (syntax->datum #'value)))
-               (if (or (string? v) (number? v) (boolean? v) (char? v))
-                   #'(list (cons 'key value))
-                   #'(list (cons 'key (property-binding (lambda () value)))))))
+             #'(list (property-entry key value)))
             (_ (syntax-violation 'properties "expected a group name or (name value)" form entry))))
         (with-syntax (((entries ...) (map part (cdr form))))
           #'(append entries ... '()))))
@@ -246,9 +296,36 @@
            (lambda (app) (.property app (str (symbol->string key))))
            (property-writer key)))))
 
+    (define (layout-alignment value)
+      (define (axes? x y)
+        (and (memq x '(left right hcenter)) (memq y '(top bottom vcenter))))
+      (case value
+        ((default) (Qt.AlignmentFlag 0))
+        ((top) Qt.AlignTop)
+        ((bottom) Qt.AlignBottom)
+        ((left) Qt.AlignLeft)
+        ((right) Qt.AlignRight)
+        ((center) Qt.AlignCenter)
+        ((hcenter) Qt.AlignHCenter)
+        ((vcenter) Qt.AlignVCenter)
+        (else
+          (cond
+            ((is-a? value Qt.AlignmentFlag) value)
+            ((and (list? value) (= (length value) 2)
+                  (or (axes? (car value) (cadr value)) (axes? (cadr value) (car value))))
+             (operator..or_ (layout-alignment (car value)) (layout-alignment (cadr value))))
+            (else (error "layoutAlignment: expected an alignment, a horizontal and vertical pair, or 'default" value))))))
+
     ;; Only layout forms route these keys to the layout they created.
     (define (layout-writer key)
       (case key
+        ((layoutAlignment)
+         (lambda (target value)
+           (let ((layout (.layout target)) (flags (layout-alignment value)))
+             (if (is-a? layout QFormLayout)
+                 (.setFormAlignment layout flags)
+                 (.setAlignment layout flags))
+             (.invalidate layout))))
         ((spacing) (lambda (target n) (.setSpacing (.layout target) n)))
         ((margins)
          (lambda (target margins)
@@ -418,11 +495,16 @@
              #'(cons 'signal (lambda (run) (lambda (arg ...) (run (lambda () body more ...)) #f))))
             (_ (syntax-violation kind "expected (on signal (args ...) body ...)" form part))))
         (define (child-expression part)
-          (if (memq kind '(tabs tool-box form))
-              (syntax-case part ()
-                ((title content) #'(cons title content))
-                (_ (syntax-violation kind "expected (title widget)" form part)))
-              part))
+          (case kind
+            ((tabs tool-box form)
+             (syntax-case part (space stretch)
+               ((space . _) (syntax-violation kind "space requires a box layout" form part))
+               ((stretch . _) (syntax-violation kind "stretch requires a box layout" form part))
+               ((title content) #'(cons title (widget-child content)))
+               (_ (syntax-violation kind "expected (title widget)" form part))))
+            ((grid stack splitter scroll-area tab-bar)
+             (with-syntax ((child part)) #'(widget-child child)))
+            (else part)))
         (define (constructor input children)
           (with-syntax ((arg input) ((child ...) (map child-expression children)))
             (case kind

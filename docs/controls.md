@@ -15,6 +15,8 @@ Layout children come last.
 | `(column [properties] handler ... child ...)` | Arranges widgets from top to bottom. |
 | `(row [properties] handler ... child ...)` | Arranges widgets from left to right. |
 | `(window title [properties] handler ... child ...)` | A column with a title and a margin. |
+| `(stretch)`, `(stretch factor)` | Reserve a flexible gap in a [box layout](#layout-alignment-and-spacing). |
+| `(space size)` | Add a fixed gap in a [box layout](#layout-alignment-and-spacing). |
 | `(enabled-when expression widget)` | Enables the widget while the expression's value isn't `#f`, and disables it while it is. |
 | `(application [properties] handler ... widget)` | Configures Qt, shows one widget and runs the event loop until it exits. |
 | `(qss path ...)` | Reads one or more stylesheet files relative to the calling source file. |
@@ -143,8 +145,8 @@ returned by a procedure, use `(include expression)` inside `properties`.
 For example, `(properties (include (button-defaults size)) available)`
 evaluates `(button-defaults size)` once when building the group.
 
-On `row`, `column`, `window`, `group-box`, `form` and `grid`, `spacing` controls the layout gap and
-`margins` takes one number or a list in left, top, right, bottom order.
+On `row`, `column`, `window`, `group-box`, `form` and `grid`, `layoutAlignment`,
+`spacing` and `margins` configure the [layout](#layout-alignment-and-spacing).
 Other properties go through Qt's `setProperty`. Undeclared names create
 dynamic properties such as `class`. A rejected write to a declared property
 raises an error.
@@ -171,6 +173,85 @@ Widget watches and signal handlers stop on Qt destruction or live-view
 disposal. A plain `watch` now also registers its stop procedure with the
 current `on-dispose` scope. You can still call the returned procedure to stop
 it early. Outside a disposal scope a plain watch lasts until stopped.
+
+## Layout alignment and spacing
+
+A `window` already stacks its children vertically. In a tall window, use
+`'top` to keep the label and button row together. Qt still measures the
+controls using the current font, padding and other stylesheet rules.
+
+```scheme
+(window "Ocotillo Demo"
+  (properties (layoutAlignment 'top) (spacing 8) (margins 12))
+  (label "Hello world")
+  (row (button "Press me") (button "Press me too")))
+```
+
+| Setting | What it controls |
+| --- | --- |
+| `(layoutAlignment 'top)` | Where Qt places the group of children within the container. A label's own `alignment` controls its text. |
+| `(spacing 8)` | The usual gap between neighboring widgets. The default is 12. |
+| `(margins '(8 4 8 4))` | Insets around the contents in left, top, right, bottom order. A single number sets all four sides. |
+| `(space 24)` | Extra space at this position. With `spacing` set to 8, the gap between two adjacent controls includes 8 + 24 pixels. |
+| `(stretch)` | A flexible gap that can absorb spare room as the container grows. |
+
+Use `'left`, `'right`, `'hcenter`, `'top`, `'bottom`, `'vcenter` or `'center`.
+Combine one horizontal and one vertical direction in either order, as in
+`'(top right)`. Native Qt alignment flags such as `Qt.AlignTop` work too.
+Use `'default` to restore normal Qt sizing. For example,
+`(layoutAlignment (if compact? 'top 'default))` switches the layout in place.
+On a `form`, this sets Qt's `formAlignment` for the whole form.
+
+Place `space` and `stretch` directly inside a `row`, `column`, `window` or
+`group-box`. A row allocates space horizontally. The others allocate it
+vertically. To position a form or grid, wrap it in a row or column.
+
+### Toolbar and dialog actions
+
+Put a stretch between the title and action to push them apart. For a
+dialog's action row, put the stretch first to keep both buttons on the right.
+
+```scheme
+(row (properties (class "toolbar"))
+  (label "Project 327") (stretch) (button "Refresh"))
+
+(row (stretch) (button "Cancel") (button "Save"))
+```
+
+`(stretch)` uses Qt's default factor of zero. When all factors are zero,
+Qt considers the size policies of the widgets, including expanding tables
+and editors. Positive factors divide the available space proportionally.
+In this row the second gap gets about twice as much room as the first.
+
+```scheme
+(row (button "A") (stretch 1) (button "B") (stretch 2) (button "C"))
+```
+
+### A compact form
+
+Spacer sizes and stretch factors accept nonnegative exact integers.
+Both arguments can be reactive expressions. Toggle the checkbox to change
+the gap between sections while keeping the same text fields.
+
+```scheme
+(define-reactive compact? #f)
+(define-reactive username "")
+(define-reactive password "")
+
+(column
+  (properties (layoutAlignment 'top))
+  (checkbox "Compact" compact?)
+  (label "Account")
+  (text-field username)
+  (space (if compact? 8 24))
+  (label "Authentication")
+  (password-field password))
+```
+
+For a flexible gap, use the same pattern with `(stretch (if compact? 1 2))`
+alongside another weighted stretch. The layout updates the native spacer
+when the value changes. Closing the view or replacing it during live
+development releases its subscriptions.
 
 ## Initialize a widget
 

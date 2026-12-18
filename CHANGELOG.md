@@ -5,6 +5,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Set `layoutAlignment` on Qt containers to position their contents. Use
+  `(space size)`, `(stretch)` or `(stretch factor)` in rows, columns, windows
+  and group boxes. Alignment, sizes and stretch factors can follow reactive
+  expressions without rebuilding the widgets.
+
 ## [0.6.1] - 2026-12-18
 
 ### Changed

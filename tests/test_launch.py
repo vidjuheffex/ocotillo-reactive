@@ -91,8 +91,10 @@ class LaunchTest(unittest.TestCase):
               (record host data)
               ((on-dispose) disposed)
               (window title
-                (properties (styleSheet (qss "panel.qss")))
+                (properties (styleSheet (qss "panel.qss"))
+                            (layoutAlignment (if (zero? count) 'top 'bottom)))
                 (label (number->string count))
+                (space (* count 8))
                 (button "Add" (on clicked () (set! count (+ count 1))))))
         """
         self.source.write_text(source)
@@ -108,6 +110,7 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(window.windowTitle(), "Tasks")
         panel = window.centralWidget()
         panel.findChild(QPushButton).click()
+        self.assertEqual(panel.layout().itemAt(1).sizeHint().height(), 8)
         self.sheet.write_text("QLabel { color: blue; }")
         self.wait_for(lambda: panel.styleSheet() == self.sheet.read_text())
         self.assertIs(window.centralWidget(), panel)
@@ -120,6 +123,8 @@ class LaunchTest(unittest.TestCase):
         self.source.write_text(source.replace('(window title', '(window (string-append title "!")'))
         self.wait_for(lambda: window.windowTitle() == "Tasks!")
         self.assertEqual(window.centralWidget().findChild(QLabel).text(), "1")
+        self.assertEqual(window.centralWidget().layout().alignment(), Qt.AlignBottom)
+        self.assertEqual(window.centralWidget().layout().itemAt(1).sizeHint().height(), 8)
         self.assertEqual(len(retired), 1)
 
         self.source.write_text(source.replace('(window title', '(error "broken panel") (window title'))
@@ -139,6 +144,7 @@ class LaunchTest(unittest.TestCase):
             actions["Restart panel"].trigger()
             restart_host.assert_not_called()
         self.assertEqual(window.centralWidget().findChild(QLabel).text(), "0")
+        self.assertEqual(window.centralWidget().layout().itemAt(1).sizeHint().height(), 0)
         self.assertGreaterEqual(len(revisions), 6)
         for first, second in revisions:
             self.assertIs(first, host)
