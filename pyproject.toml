@@ -7,7 +7,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.15"
 dependencies = [
-    "ocotillo-scheme>=0.15.0",
+    "ocotillo-scheme>=0.15.1",
 ]
 
 [project.entry-points."ocotillo.library_sources"]
