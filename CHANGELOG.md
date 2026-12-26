@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The documentation now includes an API reference for Reactive and Qt.
+  Run `make reference` to regenerate it from Scheme source comments.
+
 ## [0.6.2] - 2026-12-18
 
 ### Added
