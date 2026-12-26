@@ -1,3 +1,4 @@
+;;> Define reactive state, track changes and manage undo history.
 (define-library (reactive)
   (export define-reactive define-reactive-once define-computed watch batch
           retain-cell binding-module on-dispose call-with-undo-group

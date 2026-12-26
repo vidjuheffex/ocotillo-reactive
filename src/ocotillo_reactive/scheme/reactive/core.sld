@@ -347,6 +347,8 @@
 
     (define on-dispose (make-parameter (lambda (stop) #f)))
 
+    ;;> Bind \var{name} to a reactive variable initialized with \var{value}.
+    ;;> Assign with \code{set!} to notify dependents.
     (define-syntax define-reactive
       (syntax-rules ()
         ((_ name value) (define-cell-binding name (reactive-cell value)))))
@@ -366,10 +368,8 @@
       (syntax-rules ()
         ((_ name value) (define-reactive name value))))
 
-    ;; (define-computed name expression) defines a variable whose value is
-    ;; the expression's. The expression is evaluated when the variable is
-    ;; read, if it hasn't been since a reactive variable it used was
-    ;; assigned. The variable can't be assigned.
+    ;;> Bind \var{name} to a read-only computed value. The next read
+    ;;> reevaluates \var{expression} after a dependency changes.
     (define-syntax define-computed
       (syntax-rules ()
         ((_ name expression)
@@ -381,18 +381,16 @@
            (define-syntax name
              (identifier-syntax (cell-ref cell)))))))
 
-    ;; (watch expression procedure) calls the procedure with the
-    ;; expression's value now, and again each time the value has changed
-    ;; after an assignment. It returns a procedure of no arguments that
-    ;; stops the watcher.
+    ;;> Call \var{procedure} with the current value of \var{expression}
+    ;;> and again when it changes. Call the returned procedure with no
+    ;;> arguments to stop watching.
     (define-syntax watch
       (syntax-rules ()
         ((_ expression procedure)
          (watch! (lambda () expression) procedure))))
 
-    ;; (batch body ...) evaluates the body and calls the watchers once at
-    ;; the end, in place of after each assignment. A computed variable read
-    ;; in the body has followed the assignments before the read.
+    ;;> Defer \ref{watch} callbacks until the body finishes. Computed
+    ;;> values read inside the body reflect earlier assignments.
     (define-syntax batch
       (syntax-rules ()
         ((_ body ...)
