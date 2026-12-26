@@ -43,7 +43,11 @@ instantiates each documented constructor.
 ## Preview the documentation
 
 Run `make docs` to build the manual in `web/dist` with strict validation.
-For live preview, run `uvx --from mkdocs==1.6.1 mkdocs serve`.
+Run `make docs-serve` for live preview. After editing Scheme source, run
+`make reference` to regenerate the [API reference](api-reference.md).
+Put `;;>` comments immediately above definitions. The build uses a pinned
+Ocotillo documentation tool. To use an installed copy with `ocotillo docs`
+offline, run `make reference DOCS_OCOTILLO=ocotillo`.
 The CI and Pages workflow deploys the manual from `main` after the test
 matrix, documentation build and wheel check pass.
 

@@ -25,6 +25,7 @@ nav:
       - Live reload: live.md
       - Embedding in Python: embedding.md
   - Reference:
+      - API reference: api-reference.md
       - State and flows: reference.md
       - Qt controls and bindings: controls.md
       - Widget catalog: widgets.md
