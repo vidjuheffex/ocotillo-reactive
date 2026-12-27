@@ -2,7 +2,7 @@
 
 ## Run the test suite
 
-Use Python 3.12, 3.13 or 3.14 and uv. From the repository root, run
+Use Python 3.12, 3.13, 3.14 or 3.15 and uv. From the repository root, run
 `make test` for all Scheme and Python tests. Qt runs offscreen.
 To run a single suite, use a command like
 `QT_QPA_PLATFORM=offscreen uv run --locked ocotillo tests/test_qt.scm`.

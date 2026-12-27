@@ -17,7 +17,7 @@ Add native Qt widgets when you need a desktop interface.
 
 ## Choose a package
 
-With Python 3.12–3.14, run one of these commands in your project.
+With Python 3.12–3.15, run one of these commands in your project.
 
 | To use | Install |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Examples
 
-Use uv and Python 3.12–3.14 to run any of these demos from the repository root.
+Use uv and Python 3.12–3.15 to run any of these demos from the repository root.
 
 ```sh
 uv run ocotillo demos/run.scm dinner
