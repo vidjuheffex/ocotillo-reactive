@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-27
+
 - Support Python 3.15 in Reactive and Reactive Qt.
 
 ## [0.6.4] - 2026-12-26
@@ -158,7 +160,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.1...v0.6.2
