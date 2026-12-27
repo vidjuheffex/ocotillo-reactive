@@ -16,7 +16,7 @@ Bind widgets to Scheme variables, derive values and undo edits.
 
 ## Try it
 
-With Python 3.12–3.14, run `uv add ocotillo-reactive-qt` in your project.
+With Python 3.12–3.15, run `uv add ocotillo-reactive-qt` in your project.
 This installs [the reactive core](https://pypi.org/project/ocotillo-reactive/),
 Ocotillo Scheme, PySide6 Essentials and greenlet for
 [background work](https://vidjuheffex.github.io/ocotillo-reactive/async/).

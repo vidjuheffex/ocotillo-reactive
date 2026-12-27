@@ -1,6 +1,6 @@
 # Getting started
 
-Use Python 3.12, 3.13 or 3.14 with uv. Both packages install Ocotillo and
+Use Python 3.12, 3.13, 3.14 or 3.15 with uv. Both packages install Ocotillo and
 register their Scheme libraries automatically.
 
 ## Choose a package

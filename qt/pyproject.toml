@@ -5,7 +5,7 @@ description = "Native Qt Widgets, reactive bindings and live reload for Ocotillo
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.12,<3.15"
+requires-python = ">=3.12,<3.16"
 dependencies = [
     "ocotillo-reactive==0.6.4",
     "ocotillo-scheme>=0.15.1",
