@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Generate the API reference with the project’s locked Ocotillo 0.15.7.
+  Upgrading Ocotillo now updates the documentation generator too.
+
 ## [0.6.3] - 2026-12-26
 
 ### Added
