@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-26
+
 ### Changed
 
 - Generate the API reference with the project’s locked Ocotillo 0.15.7.
@@ -154,7 +156,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.0...v0.6.1
