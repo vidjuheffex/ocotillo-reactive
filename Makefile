@@ -11,12 +11,9 @@ test-chibi:
 		chibi-scheme -I ../../src/ocotillo_reactive/scheme -I ../../tests "../../tests/test_$$suite.scm"; \
 	done
 
-# Pin the documentation tool independently of the runtime until its release.
-DOCS_OCOTILLO ?= uvx --from "ocotillo-scheme @ git+https://github.com/vidjuheffex/ocotillo@6f2050bffc4f2523afd649976e374cbb22ddb2de" ocotillo
-
 .PHONY: reference docs-serve
 reference:
-	$(DOCS_OCOTILLO) docs --source src/ocotillo_reactive/scheme --source qt/src/ocotillo_reactive_qt/scheme --output docs/api-reference.md
+	uv run --locked ocotillo docs --source src/ocotillo_reactive/scheme --source qt/src/ocotillo_reactive_qt/scheme --output docs/api-reference.md
 
 docs: reference
 	uvx --from mkdocs==1.6.1 mkdocs build --strict
