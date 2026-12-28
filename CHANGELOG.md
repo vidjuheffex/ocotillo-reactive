@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-28
+
 ### Changed
 
 - Reactive Qt uses Ocotillo 0.15.10 or later to run compiler-proven
@@ -175,7 +177,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.6...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.7...HEAD
+[0.6.7]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.3...v0.6.4
