@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Reactive Qt now requires Ocotillo 0.15.11 or later for background worker
+  reuse. The standalone Reactive package keeps its existing minimum.
+
 ## [0.6.7] - 2026-12-28
 
 ### Changed
