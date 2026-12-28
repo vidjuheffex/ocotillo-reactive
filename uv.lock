@@ -7,7 +7,7 @@ members = [
     "ocotillo-reactive",
     "ocotillo-reactive-qt",
 ]
-overrides = [{ name = "ocotillo-scheme", git = "https://github.com/vidjuheffex/ocotillo.git?rev=7bfbc39bf0e97489499cd8595079b244447da87e" }]
+overrides = [{ name = "ocotillo-scheme", git = "https://github.com/vidjuheffex/ocotillo.git?rev=147c8d7f7d413b8c22f58f16d2a2da4aacc31159" }]
 
 [[package]]
 name = "idna"
@@ -57,7 +57,7 @@ requires-dist = [
 [[package]]
 name = "ocotillo-scheme"
 version = "0.15.8"
-source = { git = "https://github.com/vidjuheffex/ocotillo.git?rev=7bfbc39bf0e97489499cd8595079b244447da87e#7bfbc39bf0e97489499cd8595079b244447da87e" }
+source = { git = "https://github.com/vidjuheffex/ocotillo.git?rev=147c8d7f7d413b8c22f58f16d2a2da4aacc31159#147c8d7f7d413b8c22f58f16d2a2da4aacc31159" }
 dependencies = [
     { name = "idna" },
     { name = "pywhatwgurl" },

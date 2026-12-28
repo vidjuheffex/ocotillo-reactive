@@ -1,5 +1,6 @@
 """Offscreen test against the actual (reactive qt) button macro and Qt event loop."""
 
+import asyncio
 import sys
 import threading
 import unittest
@@ -7,10 +8,11 @@ from time import monotonic
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
-from ocotillo_reactive_qt.handlers import Handler
+from ocotillo_reactive_qt.handlers import Handler, QtScheduler
 from shiboken6 import isValid
 
 from ocotillo.lang.module import Compiler
+from ocotillo.scheduler import current_scheduler
 from ocotillo.runtime.cooperative import _Outcome
 from ocotillo.runtime.srfi18_runtime import make_mutex
 from ocotillo import libraries, names
@@ -72,6 +74,33 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.out, [(1, owner), (42, owner)])
         self.assertNotIn("greenlet", sys.modules)
 
+    def test_qt_handler_takes_precedence_over_running_asyncio_loop(self):
+        async def check():
+            loop = asyncio.get_running_loop()
+            self.c.env["host"] = current_scheduler
+            self.c.env["thread"] = threading.get_ident
+            owner = threading.get_ident()
+            button = self.button("""
+              (report (host))
+              (qt-await job)
+              (report (qt-await (async (thread))))
+              (report (host))
+            """)
+            self.assertIs(current_scheduler(), loop)
+            button.click()
+            scheduler = self.out[0][0]
+            self.assertIsInstance(scheduler, QtScheduler)
+            self.assertIs(current_scheduler(), loop)
+            self.state.publish(lambda: 42)
+            # Only Qt is being pumped while the asyncio task is on the stack.
+            self.spin(lambda: len(self.out) == 3)
+            self.assertNotEqual(self.out[1][0], owner)
+            self.assertEqual(self.out[1][1], owner)
+            self.assertEqual(self.out[2], (scheduler, owner))
+            self.assertIs(current_scheduler(), loop)
+
+        asyncio.run(check())
+
     def test_nested_async_delivery_on_owner(self):
         button = self.button("(report (qt-await (async (+ 1 (qt-await (async 41))))))")
         button.click()
@@ -89,6 +118,29 @@ class Integration(unittest.TestCase):
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         self.app.processEvents()
         self.assertEqual([x for x, _ in self.out], [1, 2])
+
+    def test_destroy_widget_during_batch_flush(self):
+        button = QPushButton()
+
+        def batch(step):
+            step()
+            button.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+        slot = Handler(button, batch)
+        self.c.run("""
+          (define (entry)
+            (dynamic-wind (lambda () (report 1))
+                          (lambda () (report (await job 10)))
+                          (lambda () (report 2))))
+        """)
+        slot(self.c.env["entry"])
+        self.assertTrue(slot.closed)
+        self.assertFalse(slot.pending)
+        self.state.publish(lambda: 99)
+        self.app.processEvents()
+        self.assertEqual([x for x, _ in self.out], [1, 2])
+        self.assertIsNone(current_scheduler())
 
     def test_timeout_thunk_and_stale_notification(self):
         button = self.button("(report (+ 1 (qt-await job 0.005 (lambda () 41))))")
