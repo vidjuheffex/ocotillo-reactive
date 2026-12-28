@@ -34,10 +34,16 @@ the current batch flushes and Qt can process more events. Once the future
 is ready, the handler continues on the Qt thread in a fresh batch. A
 surrounding `guard` can handle the original worker exception.
 
-Reactive Qt builds a scheduler with `make-scheduler` from
+Reactive Qt checks `scheduler-required?` once when connecting a signal
+or registering a mount. If Ocotillo proves the body contains no calls,
+Reactive runs it directly inside a batch. Mounts still wait for the next
+event turn, and disposing a view suppresses pending delivery. A call to a
+helper keeps the scheduled path because the helper might suspend.
+
+For those handlers, Reactive Qt builds a scheduler with `make-scheduler` from
 `(ocotillo scheduler)`. It uses `QTimer` to post callbacks to the application
 thread and schedule timeouts. Ocotillo's Python `ScheduledHandler` binds
-that scheduler for each signal or mount callback and each resumption,
+that scheduler on entry and on each resumption,
 even when the embedding app runs asyncio. It also manages subscriptions,
 cancellation and batching. The previous scheduler is restored after each
 turn. Importing `(reactive qt)` alone leaves the host scheduler unchanged.
