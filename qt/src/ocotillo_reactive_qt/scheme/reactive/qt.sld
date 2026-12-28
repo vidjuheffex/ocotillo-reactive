@@ -32,6 +32,7 @@
           (rename (only (reactive flow) await) (await flow-await))
           (rename (only (ocotillo futures) async await)
                   (await future-await))
+          (only (ocotillo scheduler) scheduler-required?)
           (only (reactive qt scheduler) make-qt-handler)
           (reactive qt stylesheets)
           (only (reactive qt rows) row-view make-table table-column)
@@ -348,22 +349,40 @@
       (let ((connection (.connect signal callback)))
         ((on-dispose) (lambda () (QObject.disconnect connection)))))
 
-    (define (make-handler target)
-      (let ((slot (make-qt-handler target (lambda (step) (batch (step))))))
-        ((on-dispose) (lambda () (.close slot)))
-        slot))
+    ;; Classify the user body once, before adding the signal adapter.
+    ;; A queued mount can outlive a retired view even if its widget survives.
+    (define (make-handler target callback)
+      (define (run-batch step) (batch (step)))
+      (if (scheduler-required? callback)
+          (let ((slot (make-qt-handler target run-batch)))
+            ((on-dispose) (lambda () (.close slot)))
+            slot)
+          (let ((active? #t))
+            (define (close . ignored) (set! active? #f))
+            (.connect target.destroyed close)
+            ((on-dispose) close)
+            (lambda (step) (when active? (run-batch step))))))
 
     ;; PySide chooses signal overloads from the connected procedure's arity.
     ;; Keep the original argument list and suspend only its body.
     (define (connect! target handler)
       (connect-signal! (attribute-ref target (car handler))
-                       ((cdr handler) (make-handler target))))
+                       ((cdr handler) target)))
+
+    (define-syntax signal-without-arguments
+      (syntax-rules ()
+        ((_ signal body ...)
+         (cons signal
+               (lambda (target)
+                 (let* ((proc (lambda () body ...))
+                        (run (make-handler target proc)))
+                   (lambda ignored (run proc) #f)))))))
 
     ;; Parent the timer to the widget so closing before the first event
     ;; releases the Python callback and any host objects it captured.
     (define (mount callback)
       (lambda (target)
-        (let ((run (make-handler target)) (timer (QTimer target)))
+        (let ((run (make-handler target callback)) (timer (QTimer target)))
           (.setSingleShot timer #t)
           (.connect timer.timeout (lambda () (.deleteLater timer) (run callback)))
           (.start timer 0))))
@@ -484,15 +503,19 @@
              (syntax-violation kind "expected (selection state)" form part))
             ((tag . rest) (eq? (syntax->datum #'tag) 'bind) (binding-clause part))
             ((tag body more ...) (eq? (syntax->datum #'tag) 'on-mount)
-             #'(mount (lambda () body more ...)))
+             #'(let ((mount-body (lambda () body more ...))) (mount mount-body)))
             ((tag) (eq? (syntax->datum #'tag) 'on-mount)
              (syntax-violation kind "expected (on-mount body ...)" form part))
             ((_ signal () body more ...)
              (identifier? #'signal)
-             #'(cons 'signal (lambda (run) (lambda ignored (run (lambda () body more ...))))))
+             #'(signal-without-arguments 'signal body more ...))
             ((_ signal (arg ...) body more ...)
              (identifier? #'signal)
-             #'(cons 'signal (lambda (run) (lambda (arg ...) (run (lambda () body more ...)) #f))))
+             #'(cons 'signal
+                     (lambda (target)
+                       (let* ((proc (lambda (arg ...) body more ...))
+                              (run (make-handler target proc)))
+                         (lambda (arg ...) (run (lambda () (proc arg ...))) #f)))))
             (_ (syntax-violation kind "expected (on signal (args ...) body ...)" form part))))
         (define (child-expression part)
           (case kind
@@ -552,7 +575,7 @@
                 ((and (eq? kind 'button) (pair? body))
                  ;; Original (button title body ...) shorthand.
                  #'(configure! make entries
-                     (list (cons 'clicked (lambda (run) (lambda ignored (run (lambda () expression ...)))))) writer))
+                     (list (signal-without-arguments 'clicked expression ...)) writer))
                 (else #'(configure! make entries (list action ...) writer))))))
         (define (parse input args)
           (syntax-case args (properties quote quasiquote)

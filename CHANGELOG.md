@@ -5,6 +5,12 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Reactive Qt uses Ocotillo 0.15.10 or later to run compiler-proven
+  call-free signal and mount handlers directly. Both paths retain batching
+  and disposal. The standalone Reactive package keeps its existing minimum.
+
 ## [0.6.6] - 2026-12-28
 
 ### Changed

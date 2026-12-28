@@ -5,13 +5,14 @@ import sys
 import threading
 import unittest
 from time import monotonic
+from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
 from shiboken6 import isValid
 
 from ocotillo.lang.module import Compiler
-from ocotillo.scheduler import current_scheduler
+from ocotillo.scheduler import ScheduledHandler, current_scheduler
 from ocotillo.runtime.cooperative import _Outcome
 from ocotillo.runtime.srfi18_runtime import make_mutex
 from ocotillo import libraries, names
@@ -59,6 +60,51 @@ class Integration(unittest.TestCase):
         if self.errors:
             raise self.errors[0]
         self.assertTrue(done())
+
+    def test_call_free_handlers_skip_scheduler_and_respect_disposal(self):
+        self.c.run("(import (only (reactive) on-dispose))")
+        with patch.object(ScheduledHandler, "__init__", side_effect=AssertionError):
+            self.c.run("""
+              (define hits 0)
+              (define mounted #f)
+              (define checked #t)
+              (define stops '())
+              (define ui
+                (parameterize ((on-dispose (lambda (stop) (set! stops (cons stop stops)))))
+                  (button "Run"
+                    (on-mount (set! mounted #t))
+                    (on clicked () (set! hits (+ hits 1)))
+                    (on clicked (value) (set! checked value)))))
+            """)
+            ui = self.c.env["ui"]
+            self.addCleanup(lambda: isValid(ui) and ui.deleteLater())
+            self.assertFalse(self.c.env["mounted"])
+            ui.click()
+            self.assertEqual(self.c.env["hits"], 1)
+            self.assertFalse(self.c.env["checked"])
+            self.c.run("(for-each (lambda (stop) (stop)) stops)")
+            ui.click()
+            self.app.processEvents()
+            self.assertEqual(self.c.env["hits"], 1)
+            self.assertFalse(self.c.env["mounted"])
+
+    def test_named_signal_argument_survives_suspension(self):
+        self.c.run("""
+          (define ui
+            (button "Run"
+              (on clicked (checked)
+                (qt-await job)
+                (report checked))))
+        """)
+        ui = self.c.env["ui"]
+        self.addCleanup(lambda: isValid(ui) and ui.deleteLater())
+        ui.setCheckable(True)
+        ui.click()
+        self.assertEqual(self.out, [])
+        ui.setChecked(False)
+        self.state.publish(lambda: 42)
+        self.spin(lambda: self.out)
+        self.assertEqual(self.out, [(True, threading.get_ident())])
 
     def test_worker_wakes_real_button_on_gui_thread(self):
         button = self.button("(report 1) (report (+ 1 (qt-await job)))")
