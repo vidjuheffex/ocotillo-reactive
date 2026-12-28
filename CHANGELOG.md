@@ -5,6 +5,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Resume Scheme signal and mount handlers on the Qt event loop using
+  `(ocotillo scheduler)` from Ocotillo 0.15.9 or later.
+  Qt takes precedence inside handlers even
+  when the embedding app runs asyncio. The Qt package no longer needs greenlet.
+
 ## [0.6.5] - 2026-12-27
 
 - Support Python 3.15 in Reactive and Reactive Qt.

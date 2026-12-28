@@ -34,15 +34,27 @@ the current batch flushes and Qt can process more events. Once the future
 is ready, the handler continues on the Qt thread in a fresh batch. A
 surrounding `guard` can handle the original worker exception.
 
+Reactive Qt builds a scheduler with `make-scheduler` from
+`(ocotillo scheduler)`. It uses `QTimer` to post callbacks to the application
+thread and schedule timeouts. Ocotillo's Python `ScheduledHandler` binds
+that scheduler for each signal or mount callback and each resumption,
+even when the embedding app runs asyncio. It also manages subscriptions,
+cancellation and batching. The previous scheduler is restored after each
+turn. Importing `(reactive qt)` alone leaves the host scheduler unchanged.
+
+Keep the pending `await` in a Scheme
+module that imports futures or Reactive Qt. Synchronous Python callbacks
+cannot suspend their caller. Return a future from Python and await it in
+the signal body.
+
 Destroying the signal owner or disposing its live view drops pending delivery.
 The underlying work can still finish and have external side effects. Other
 clicks can start new work while a handler is waiting. Disable the button
 while busy if the application allows only one request at a time.
 
-Outside a Reactive Qt handler, waiting for a future uses Ocotillo's
-ordinary blocking `await`. In particular, a wait at application startup can
-delay the first window. Use the `await` provided by `(reactive qt)` for Qt
-handlers. Importing another `await` over that binding can bypass Qt delivery.
+Outside a resumable handler or task, a synchronous wait at application
+startup can delay the first window. The `await` provided by `(reactive qt)`
+delegates future waits to SRFI 290 and also recognizes explicit flow callbacks.
 
 For [flows](reference.md#flows) that wait for a callback or dialog, keep
 using `(reactive flow)`. A flow runs on its own thread. Put the future wait
