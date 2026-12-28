@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-28
+
 ### Changed
 
 - Resume Scheme signal and mount handlers on the Qt event loop using
@@ -167,7 +169,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.5...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.6...HEAD
+[0.6.6]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.2...v0.6.3
