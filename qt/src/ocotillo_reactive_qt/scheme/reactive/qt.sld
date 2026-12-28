@@ -30,7 +30,7 @@
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
           (rename (only (reactive flow) await) (await flow-await))
-          (rename (only (ocotillo futures) async await future-on-ready!)
+          (rename (only (ocotillo futures) async await)
                   (await future-await))
           (prefix ocotillo_reactive_qt.handlers qt-)
           (reactive qt stylesheets)
@@ -373,7 +373,7 @@
     (define (await value . options)
       (if (and (procedure? value) (null? options))
           (flow-await value)
-          (apply qt-wait value future-on-ready! future-await options)))
+          (apply future-await value options)))
 
     ;; Qt exposes currentData as read-only. Select the item carrying that
     ;; value, including when the user's model changes after construction.

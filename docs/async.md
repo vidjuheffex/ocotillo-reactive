@@ -34,6 +34,12 @@ the current batch flushes and Qt can process more events. Once the future
 is ready, the handler continues on the Qt thread in a fresh batch. A
 surrounding `guard` can handle the original worker exception.
 
+Qt schedules resumptions with its own event loop. You do not need to
+install a scheduler or start asyncio. Keep the pending `await` in a Scheme
+module that imports futures or Reactive Qt. Synchronous Python callbacks
+cannot suspend their caller. Return a future from Python and await it in
+the signal body.
+
 Destroying the signal owner or disposing its live view drops pending delivery.
 The underlying work can still finish and have external side effects. Other
 clicks can start new work while a handler is waiting. Disable the button

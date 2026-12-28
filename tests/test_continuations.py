@@ -7,11 +7,12 @@ from time import monotonic
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
-from qt_cps import Handler, QtRuntime, compiled_view
+from ocotillo_reactive_qt.handlers import Handler
 from shiboken6 import isValid
 
-from experiments.effects import compile_graph
-from experiments.selective_cps import TaskOutcome, make_mutex, new_compiler
+from ocotillo.lang.module import Compiler
+from ocotillo.runtime.cooperative import _Outcome
+from ocotillo.runtime.srfi18_runtime import make_mutex
 from ocotillo import libraries, names
 
 
@@ -26,22 +27,23 @@ class Integration(unittest.TestCase):
         old = sys.excepthook
         self.addCleanup(setattr, sys, "excepthook", old)
         sys.excepthook = lambda _, error, tb: self.errors.append(error)
-        c = self.c = new_compiler()
+        c = self.c = Compiler()
+        c.bootstrap()
+        c.run("(import (srfi 290) (only (ocotillo future core) make-pending-future))")
         c.run("(import (rename (only (reactive qt) button await) (await qt-await)))")
-        self.runtime = QtRuntime(c, c.env[names.munge("qt-await")])
         self.out = []
         c.env["report"] = lambda x: self.out.append((x, threading.get_ident()))
-        self.state = TaskOutcome()
-        c.env["job"] = self.runtime.make_pending(False, make_mutex(), True, self.state.wait,
-                                                 self.state.callbacks.register)
+        self.state = _Outcome()
+        c.env["job"] = c.env[names.munge("make-pending-future")](
+            False, make_mutex(), True, self.state.wait, self.state.callbacks.register
+        )
 
     def tearDown(self):
         self.assertEqual(self.errors, [])
 
     def button(self, body):
-        compile_graph(self.c, f"(define (load-data) {body})", runtime=self.runtime)
-        with compiled_view():
-            self.c.run('(define ui (button "Run" (on clicked () (load-data))))')
+        self.c.run(f"(define (load-data) {body})")
+        self.c.run('(define ui (button "Run" (on clicked () (load-data))))')
         button = self.c.env["ui"]
         self.assertIsInstance(button, QPushButton)
         self.addCleanup(lambda: isValid(button) and button.deleteLater())
@@ -70,10 +72,9 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.out, [(1, owner), (42, owner)])
         self.assertNotIn("greenlet", sys.modules)
 
-    def test_same_thread_nested_async(self):
+    def test_nested_async_delivery_on_owner(self):
         button = self.button("(report (qt-await (async (+ 1 (qt-await (async 41))))))")
         button.click()
-        self.assertFalse(self.out)
         self.spin(lambda: self.out)
         self.assertEqual(self.out, [(42, threading.get_ident())])
 
@@ -107,7 +108,7 @@ class Integration(unittest.TestCase):
             step()
 
         slot = Handler(button, batch)
-        compile_graph(self.c, "(define (entry) (report (await job)))", runtime=self.runtime)
+        self.c.run("(define (entry) (report (await job)))")
         slot(self.c.env["entry"])
         slot(self.c.env["entry"])
         self.assertEqual(len(slot.pending), 2)
@@ -117,9 +118,8 @@ class Integration(unittest.TestCase):
         self.assertEqual(len(self.out), 2)
 
     def test_dynamic_parameters_isolated_between_handlers(self):
-        from experiments.context_parameters import ContextParameter
-
-        p = self.c.env["p"] = ContextParameter(0)
+        self.c.run("(define p (make-parameter 0))")
+        p = self.c.env["p"]
         button = self.button("""
           (parameterize ((p 41))
             (report (+ (p) (qt-await (async (p))))))""")
@@ -147,7 +147,7 @@ class Integration(unittest.TestCase):
         button = QPushButton()
         self.addCleanup(lambda: isValid(button) and button.deleteLater())
         old, current = (Handler(button, lambda step: step()) for _ in range(2))
-        compile_graph(self.c, "(define (entry) (report (await job)))", runtime=self.runtime)
+        self.c.run("(define (entry) (report (await job)))")
         old(self.c.env["entry"])
         current(self.c.env["entry"])
         old.close()

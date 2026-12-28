@@ -35,3 +35,8 @@ Repository = "https://github.com/vidjuheffex/ocotillo-reactive"
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
 build-backend = "uv_build"
+
+# Test against the matching compiler until the first release with native
+# continuations. Remove the override and refresh uv.lock after that release.
+[tool.uv]
+override-dependencies = ["ocotillo-scheme @ git+https://github.com/vidjuheffex/ocotillo.git@7bfbc39bf0e97489499cd8595079b244447da87e"]

@@ -11,8 +11,8 @@ For state, computed values, undo and flows without Qt, install the core.
 uv add ocotillo-reactive
 ```
 
-For native Qt widgets, install the Qt package. It installs the matching core,
-PySide6 Essentials and greenlet for [background work](async.md).
+For native Qt widgets, install the Qt package. It installs the matching core
+and PySide6 Essentials. Qt handles [background work](async.md) on its own event loop.
 
 ```sh
 uv add ocotillo-reactive-qt
