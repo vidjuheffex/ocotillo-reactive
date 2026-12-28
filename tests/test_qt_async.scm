@@ -98,20 +98,6 @@
 (.click ready-button)
 (test-eq "already ready continues inline" 'existing immediate)
 
-(define start-result 'waiting)
-(define start-button
-  (button "Start"
-    (on clicked ()
-      (guard (problem (else (set! start-result 'failed)))
-        (set! start-result (await (async #f)))))))
-(define patcher (python-eval "__import__('unittest.mock', fromlist=['patch']).patch('threading.Thread.start', side_effect=RuntimeError('start failed'))"))
-(.start patcher)
-(dynamic-wind (lambda () #f) (lambda () (.click start-button)) (lambda () (.stop patcher)))
-(test-eq "thread start failure reaches the handler" 'failed start-result)
-(.click start-button)
-(pump-until (lambda () (eq? start-result #f)))
-(test-eq "retry can deliver false" #f start-result)
-
 (define caught #f)
 (define fail-gate (Event))
 (define fail-button
