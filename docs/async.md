@@ -34,13 +34,13 @@ the current batch flushes and Qt can process more events. Once the future
 is ready, the handler continues on the Qt thread in a fresh batch. A
 surrounding `guard` can handle the original worker exception.
 
-When Reactive Qt connects a signal or mount callback, it creates an
-Ocotillo `ScheduledHandler` backed by `QtScheduler`. The handler binds
-Qt on entry and again on each resumption, even if the embedding Python
-host also runs asyncio. Qt queues delivery with `QTimer`. Ocotillo manages
-the subscription, timeout, cancellation and continuation. The previous
-scheduler is restored after each turn. Importing `(reactive qt)` alone
-does not change the host scheduler.
+Reactive Qt builds a scheduler with `make-scheduler` from
+`(ocotillo scheduler)`. It uses `QTimer` to post callbacks to the application
+thread and schedule timeouts. Ocotillo's Python `ScheduledHandler` binds
+that scheduler for each signal or mount callback and each resumption,
+even when the embedding app runs asyncio. It also manages subscriptions,
+cancellation and batching. The previous scheduler is restored after each
+turn. Importing `(reactive qt)` alone leaves the host scheduler unchanged.
 
 Keep the pending `await` in a Scheme
 module that imports futures or Reactive Qt. Synchronous Python callbacks

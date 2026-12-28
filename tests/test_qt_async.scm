@@ -3,7 +3,7 @@
         (srfi 64) (reactive) (only (reactive flow) define-flow) (reactive qt)
         (only PySide6.QtCore QCoreApplication QEvent)
         (only PySide6.QtTest QTest)
-        (only ocotillo.scheduler current-scheduler)
+        (only (ocotillo scheduler) current-scheduler)
         (only time monotonic)
         (rename (only builtins eval) (eval python-eval))
         (rename (only threading Event current-thread) (current-thread python-thread)))
@@ -40,7 +40,7 @@
 (define observed #f)
 (define signal-host #f)
 (define resumed-host #f)
-(test-eq "importing Qt leaves the scheduler unbound" None (current-scheduler))
+(test-eq "importing Qt leaves the scheduler unbound" #f (current-scheduler))
 (define (load!)
   (parameterize ((scope 'loading))
     (set! signal-host (current-scheduler))
@@ -55,8 +55,8 @@
 (define release-button
   (button "Release" (on clicked () (set! release-scope (scope)) (.set gate))))
 (.click load-button)
-(test-assert "signal binds its scheduler" (not (eq? signal-host None)))
-(test-eq "suspension restores the caller scheduler" None (current-scheduler))
+(test-assert "signal binds its scheduler" (not (eq? signal-host #f)))
+(test-eq "suspension restores the caller scheduler" #f (current-scheduler))
 (test-equal "reactive changes flush at suspension" "loading" (.text indicator))
 (.click release-button)
 (test-eq "another handler sees its own parameters" 'outer release-scope)
@@ -66,7 +66,7 @@
 (test-equal "each phase reaches watchers once on the Qt thread"
   '(("idle" #t) ("loading" #t) ("done" #t)) (reverse updates))
 (test-eq "Qt resumes on the same scheduler" signal-host resumed-host)
-(test-eq "completion restores the caller scheduler" None (current-scheduler))
+(test-eq "completion restores the caller scheduler" #f (current-scheduler))
 (stop-watch)
 
 (define closure-gate (Event))

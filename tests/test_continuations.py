@@ -8,7 +8,6 @@ from time import monotonic
 
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
-from ocotillo_reactive_qt.handlers import Handler, QtScheduler
 from shiboken6 import isValid
 
 from ocotillo.lang.module import Compiler
@@ -31,6 +30,8 @@ class Integration(unittest.TestCase):
         sys.excepthook = lambda _, error, tb: self.errors.append(error)
         c = self.c = Compiler()
         c.bootstrap()
+        c.run("(import (only (reactive qt scheduler) make-qt-handler))")
+        self.make_handler = c.env[names.munge("make-qt-handler")]
         c.run("(import (srfi 290) (only (ocotillo future core) make-pending-future))")
         c.run("(import (rename (only (reactive qt) button await) (await qt-await)))")
         self.out = []
@@ -89,7 +90,8 @@ class Integration(unittest.TestCase):
             self.assertIs(current_scheduler(), loop)
             button.click()
             scheduler = self.out[0][0]
-            self.assertIsInstance(scheduler, QtScheduler)
+            self.assertIsNotNone(scheduler)
+            self.assertIsNot(scheduler, loop)
             self.assertIs(current_scheduler(), loop)
             self.state.publish(lambda: 42)
             # Only Qt is being pumped while the asyncio task is on the stack.
@@ -127,7 +129,7 @@ class Integration(unittest.TestCase):
             button.deleteLater()
             QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
-        slot = Handler(button, batch)
+        slot = self.make_handler(button, batch)
         self.c.run("""
           (define (entry)
             (dynamic-wind (lambda () (report 1))
@@ -141,6 +143,14 @@ class Integration(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual([x for x, _ in self.out], [1, 2])
         self.assertIsNone(current_scheduler())
+
+    def test_future_ready_before_timeout_beyond_qt_integer_limit(self):
+        button = self.button("(report (qt-await job 3000000 (lambda () 0)))")
+        button.click()
+        self.assertEqual(self.out, [])
+        self.state.publish(lambda: 42)
+        self.spin(lambda: self.out)
+        self.assertEqual(self.out, [(42, threading.get_ident())])
 
     def test_timeout_thunk_and_stale_notification(self):
         button = self.button("(report (+ 1 (qt-await job 0.005 (lambda () 41))))")
@@ -159,7 +169,7 @@ class Integration(unittest.TestCase):
             batches.append(True)
             step()
 
-        slot = Handler(button, batch)
+        slot = self.make_handler(button, batch)
         self.c.run("(define (entry) (report (await job)))")
         slot(self.c.env["entry"])
         slot(self.c.env["entry"])
@@ -198,7 +208,7 @@ class Integration(unittest.TestCase):
     def test_shared_future_after_handler_disposal(self):
         button = QPushButton()
         self.addCleanup(lambda: isValid(button) and button.deleteLater())
-        old, current = (Handler(button, lambda step: step()) for _ in range(2))
+        old, current = (self.make_handler(button, lambda step: step()) for _ in range(2))
         self.c.run("(define (entry) (report (await job)))")
         old(self.c.env["entry"])
         current(self.c.env["entry"])

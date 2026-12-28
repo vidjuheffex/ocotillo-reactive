@@ -35,8 +35,3 @@ Repository = "https://github.com/vidjuheffex/ocotillo-reactive"
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
 build-backend = "uv_build"
-
-# Test against the matching runtime until the first release with host
-# schedulers. Remove the override and refresh uv.lock after that release.
-[tool.uv]
-override-dependencies = ["ocotillo-scheme @ git+https://github.com/vidjuheffex/ocotillo.git@147c8d7f7d413b8c22f58f16d2a2da4aacc31159"]
