@@ -1,7 +1,7 @@
 # Launch a Scheme panel from Python
 
 Install `ocotillo-reactive-qt` in the Python environment that runs the host.
-It requires Ocotillo 0.15.1 or later.
+It requires Ocotillo 0.15.13 or later.
 Call `launch` on the GUI thread. If the host supplies an object called
 `resolve`, the entire development launcher can be two lines.
 
@@ -9,6 +9,11 @@ Call `launch` on the GUI thread. If the host supplies an object called
 from ocotillo_reactive_qt import launch
 launch("panel.scm", resolve, live=True)
 ```
+
+When Reactive Qt owns the application and runs its event loop, Ctrl+C
+requests a normal Qt quit. A busy callback must return before Qt can
+process the request. Existing applications, custom SIGINT handlers and
+event loops with their own signal wakeup descriptor retain control.
 
 For production, omit `live=True`. The panel loads once, without a file
 watcher or development tools.

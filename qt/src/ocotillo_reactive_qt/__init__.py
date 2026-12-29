@@ -36,7 +36,9 @@ def launch(source, *args, live=False):
     path = Path(source).resolve()
     app = QApplication.instance()
     if app is None:
-        _owned_app = app = QApplication([])
+        from .application import StandaloneApplication
+
+        _owned_app = app = StandaloneApplication([])
     elif not isinstance(app, QApplication):
         raise RuntimeError("launch requires a QApplication for Qt Widgets")
     run_loop = app is _owned_app and app.thread().loopLevel() == 0
