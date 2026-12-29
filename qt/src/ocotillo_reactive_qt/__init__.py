@@ -133,10 +133,11 @@ def qss_directory():
 
     Ocotillo compiles scripts and loaded forms with their original filename.
     For a cached library, its loader retains the source path while the code
-    filename points into the Python build directory.
+    filename points into the Python build directory. A prebuilt library
+    has no source path and ships its resources beside the generated module.
     """
     caller = sys._getframe(1)
     spec = caller.f_globals.get("__spec__")
     library = getattr(getattr(spec, "loader", None), "library", None)
-    source = getattr(library, "path", caller.f_code.co_filename)
+    source = getattr(library, "path", None) or caller.f_code.co_filename
     return Path(source).resolve().parent
