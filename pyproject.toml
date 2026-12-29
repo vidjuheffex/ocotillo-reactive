@@ -1,6 +1,6 @@
 [project]
 name = "ocotillo-reactive"
-version = "0.6.9"
+version = "0.6.10"
 description = "Reactive state, computed values, undo and flows for Ocotillo Scheme"
 readme = "README.md"
 license = "Apache-2.0"
