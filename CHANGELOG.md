@@ -5,7 +5,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Both packages now require Ocotillo 0.16.0 or later.
+- Both packages now require Ocotillo 0.16.1 or later.
 
 ## [0.6.9] - 2026-12-28
 
