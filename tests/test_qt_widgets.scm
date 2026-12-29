@@ -55,15 +55,18 @@
 ;; selectedDate. Its curated binding must still work in both directions.
 (define dates (calendar day (properties (gridVisible #t))))
 (test-assert "calendar receives native properties" (.isGridVisible dates))
-(test-equal "calendar starts on the editor date" (.date date-control) (.selectedDate dates))
+(test-equal "calendar starts on the editor date"
+  (.toJulianDay (.date date-control)) (.toJulianDay (.selectedDate dates)))
 (forget-history)
 (.setSelectedDate dates (QDate 2025 9 3))
-(test-equal "calendar selection reaches the date editor" (QDate 2025 9 3) (.date date-control))
+(test-equal "calendar selection reaches the date editor"
+  (.toJulianDay (QDate 2025 9 3)) (.toJulianDay (.date date-control)))
 (undo)
 (test-equal "undo restores calendar and editor" '(2 2)
   (list (.day (.selectedDate dates)) (.day (.date date-control))))
 (.setDate date-control (QDate 2025 11 29))
-(test-equal "date editor writes back to calendar" (QDate 2025 11 29) (.selectedDate dates))
+(test-equal "date editor writes back to calendar"
+  (.toJulianDay (QDate 2025 11 29)) (.toJulianDay (.selectedDate dates)))
 
 (define-reactive instant (QDateTime day clock))
 (define timestamp (date-time-edit instant))

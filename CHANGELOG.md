@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Both packages now require Ocotillo 0.16.0 or later.
+
 ## [0.6.9] - 2026-12-28
 
 - Ctrl+C requests a normal quit in standalone Reactive Qt applications,
