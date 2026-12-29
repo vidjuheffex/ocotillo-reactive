@@ -27,6 +27,7 @@
           (only (scheme list) span any every filter partition)
           (srfi 211 syntax-case)
           (only PySide6.QtCore QObject Qt QTimer)
+          (only ocotillo_reactive_qt.application StandaloneApplication)
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
           (rename (only (reactive flow) await) (await flow-await))
@@ -60,7 +61,7 @@
     ;; Importing the library leaves the platform or host style alone.
     (define qt-app
       (let ((running (QApplication.instance)))
-        (if (is-a? running QApplication) running (QApplication))))
+        (if (is-a? running QApplication) running (StandaloneApplication))))
 
     ;; What `display` writes for `value`, as the `str` that Qt takes.
     (define (text value)
