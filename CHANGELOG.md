@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 - Add `define-mutation` for future-backed writes, optimistic rollback,
   retries, resource invalidation and serialized snapshot saves.
 - Use `action` for browser callbacks and `keyed` around component calls.
@@ -226,7 +228,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.14...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.14...v0.7.0
 [0.6.14]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.13...v0.6.14
 [0.6.13]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.12...v0.6.13
 [0.6.12]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.11...v0.6.12
