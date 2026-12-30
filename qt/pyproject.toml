@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.16"
 dependencies = [
     "ocotillo-reactive==0.6.11",
-    "ocotillo-scheme>=0.16.3",
+    "ocotillo-scheme>=0.16.4",
     "pyside6-essentials>=6.10",
 ]
 

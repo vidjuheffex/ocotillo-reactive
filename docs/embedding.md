@@ -1,7 +1,7 @@
 # Launch a Scheme panel from Python
 
 Install `ocotillo-reactive-qt` in the Python environment that runs the host.
-It requires Ocotillo 0.16.3 or later.
+It requires Ocotillo 0.16.4 or later.
 Call `launch` on the GUI thread. If the host supplies an object called
 `resolve`, the entire development launcher can be two lines.
 

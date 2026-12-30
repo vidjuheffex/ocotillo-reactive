@@ -31,7 +31,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ocotillo-scheme", specifier = ">=0.16.3" }]
+requires-dist = [{ name = "ocotillo-scheme", specifier = ">=0.16.4" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ocotillo-reactive-qt", editable = "qt" }]
@@ -49,22 +49,22 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "ocotillo-reactive", editable = "." },
-    { name = "ocotillo-scheme", specifier = ">=0.16.3" },
+    { name = "ocotillo-scheme", specifier = ">=0.16.4" },
     { name = "pyside6-essentials", specifier = ">=6.10" },
 ]
 
 [[package]]
 name = "ocotillo-scheme"
-version = "0.16.3"
+version = "0.16.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna" },
     { name = "pywhatwgurl" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ba/3f/43605227a1837524cd92cc0d54dacccf7b5d5abe621478337e72647f44b8/ocotillo_scheme-0.16.3.tar.gz", hash = "sha256:d4c99d5d7e8c239d6c10509c1bf971a53f74b135ca9a830cbf60e14d1c16fa98", size = 1170749, upload-time = "2026-12-30T01:16:45.307Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/9d/0ed709ee6b5e316302b827027d705ba7ec63c89ef548bdd568d4b795b45b/ocotillo_scheme-0.16.4.tar.gz", hash = "sha256:eb17aa4c9ceeb11741bb2ccc2d6e0cda8efff80dd8b1593b46bf4b0c0c49ddc1", size = 1172547, upload-time = "2026-12-30T02:21:12.932Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/26/26/d439c09839f6d52e12007a3d9fd0e5c9fb9ea09278a571438b524be56180/ocotillo_scheme-0.16.3-py3-none-any.whl", hash = "sha256:43acc3964bb6f78c445fb4669f0e5d8eb0a5beaab8f623f41ef93810f7a755fb", size = 1186849, upload-time = "2026-12-30T01:16:43.962Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/59/114c8adfb31337aa96ffd031177d64854d9cb350d4321f4fdd173a16b21f/ocotillo_scheme-0.16.4-py3-none-any.whl", hash = "sha256:4f4b2d596454000b56c95ed4e2bfe9ea86fd2e0dc55d3fc3ec42463591cbcf92", size = 1187777, upload-time = "2026-12-30T02:21:11.848Z" },
 ]
 
 [[package]]
