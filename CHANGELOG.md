@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-29
+
 - Both packages now require Ocotillo 0.16.3 or later.
 - Preserve the checked state passed to Qt click handlers that suspend.
 
@@ -197,7 +199,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.10...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.11...HEAD
+[0.6.11]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.10...v0.6.11
 [0.6.10]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.9...v0.6.10
 [0.6.9]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.7...v0.6.8
