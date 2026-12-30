@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.13] - 2026-12-29
+
 - Both packages now require Ocotillo 0.16.5 or later.
 
 ## [0.6.12] - 2026-12-29
@@ -205,7 +207,8 @@ and [Semantic Versioning](https://semver.org/).
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.12...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.13...HEAD
+[0.6.13]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.12...v0.6.13
 [0.6.12]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.11...v0.6.12
 [0.6.11]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.10...v0.6.11
 [0.6.10]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.9...v0.6.10
