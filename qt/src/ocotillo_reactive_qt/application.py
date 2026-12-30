@@ -1,4 +1,4 @@
-"""Ctrl+C handling for event loops owned by Reactive Qt."""
+"""PySide signal adapters and standalone event loop handling."""
 
 import signal
 import socket
@@ -48,3 +48,8 @@ class StandaloneApplication(QApplication):
                 notifier.setEnabled(False)
                 signal.set_wakeup_fd(previous)
                 signal.signal(signal.SIGINT, original)
+
+
+def single_argument_slot(callback):
+    """Expose a fixed one-argument signature for PySide signal overload selection."""
+    return lambda value: callback(value)

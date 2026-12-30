@@ -5,6 +5,9 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Both packages now require Ocotillo 0.16.3 or later.
+- Preserve the checked state passed to Qt click handlers that suspend.
+
 ## [0.6.10] - 2026-12-29
 
 - Both packages now require Ocotillo 0.16.1 or later.

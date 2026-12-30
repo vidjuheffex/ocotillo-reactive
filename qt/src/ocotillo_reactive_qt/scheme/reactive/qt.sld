@@ -27,7 +27,7 @@
           (only (scheme list) span any every filter partition)
           (srfi 211 syntax-case)
           (only PySide6.QtCore QObject Qt QTimer)
-          (only ocotillo_reactive_qt.application StandaloneApplication)
+          (only ocotillo_reactive_qt.application StandaloneApplication single_argument_slot)
           (ocotillo python)
           (only (reactive) watch batch on-dispose call-with-undo-group)
           (rename (only (reactive flow) await) (await flow-await))
@@ -370,6 +370,13 @@
       (connect-signal! (attribute-ref target (car handler))
                        ((cdr handler) target)))
 
+    ;; A resumable Scheme procedure exposes *args to PySide, which then
+    ;; selects clicked() instead of clicked(bool) for a checkable button.
+    (define-syntax signal-slot
+      (syntax-rules ()
+        ((_ (arg) body ...) (single_argument_slot (lambda (arg) body ...)))
+        ((_ args body ...) (lambda args body ...))))
+
     (define-syntax signal-without-arguments
       (syntax-rules ()
         ((_ signal body ...)
@@ -516,7 +523,7 @@
                      (lambda (target)
                        (let* ((proc (lambda (arg ...) body more ...))
                               (run (make-handler target proc)))
-                         (lambda (arg ...) (run (lambda () (proc arg ...))) #f)))))
+                         (signal-slot (arg ...) (run (lambda () (proc arg ...))) #f)))))
             (_ (syntax-violation kind "expected (on signal (args ...) body ...)" form part))))
         (define (child-expression part)
           (case kind
