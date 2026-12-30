@@ -9,8 +9,12 @@ implementation’s library search path. Keep the `reactive/` directory beside it
 
 - `(reactive)` imports `(scheme base)` and `(srfi 211 identifier-syntax)`.
 - `(reactive flow)` also uses `(srfi 139)` and `make-coroutine-generator` from `(srfi 158)`.
+- The optional `(reactive resource)` library uses `(ocotillo futures)` on
+  desktop and JavaScript. The state and flow libraries do not depend on it.
+- The optional `(reactive dom)` library requires Ocotillo's JavaScript target
+  and `(ocotillo javascript)`. Other targets can leave it unimported.
 
-Ocotillo and Chibi-Scheme 0.12 run the same four source files unchanged.
+Ocotillo and Chibi-Scheme 0.12 run the four state and flow source files unchanged.
 On Chibi you can use both libraries without installing Python or Qt.
 Other R7RS implementations need the SRFIs listed above and may use different
 library filenames.

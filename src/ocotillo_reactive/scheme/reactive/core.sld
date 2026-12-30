@@ -30,8 +30,8 @@
 ;;   count                               ; => 3
 
 (define-library (reactive core)
-  (export define-cell-binding reactive-cell
-          define-reactive define-reactive-once define-computed watch batch
+  (export define-cell-binding reactive-cell transient-cell
+          define-reactive define-reactive-once define-transient define-computed watch batch
           on-dispose call-with-undo-group
           make-history current-history history-can-undo? history-can-redo?
           undo redo can-undo? can-redo? forget-history)
@@ -60,6 +60,10 @@
 
     (define (reactive-cell value)
       (make-cell value #f #f #f '() '() (current-history)))
+
+    ;; Status changes from external work must not create undo steps.
+    (define (transient-cell value)
+      (make-cell value #f #f #f '() '() #f))
 
     ;; The expression is a procedure of no arguments. It isn't called until
     ;; the cell is read.
@@ -138,7 +142,7 @@
     ;; step under way, unless the step has an earlier one.
     (define (cell-set! cell value)
       (let ((old (cell-value cell)))
-        (when (assign! cell value)
+        (when (and (assign! cell value) (cell-history cell))
           (let* ((history (cell-history cell)) (step (history-step history)))
             ;; The handler may leave its group before an outer batch commits.
             ;; Mixed batches stand alone. Watchers follow the initiating edit.
@@ -339,8 +343,11 @@
             (forget-sources! cell)
             (set! watchers (without check! watchers))))
         (guard (e (else (stop!) (raise e)))
-          (set! seen (cell-ref cell))
-          (react seen)
+          ;; The initial read belongs to this watcher. A surrounding
+          ;; computation must not subscribe to it or to its callback.
+          (parameterize ((evaluating #f))
+            (set! seen (cell-ref cell))
+            (react seen))
           (set! watchers (append watchers (list check!)))
           ((on-dispose) stop!)
           stop!)))
@@ -352,6 +359,11 @@
     (define-syntax define-reactive
       (syntax-rules ()
         ((_ name value) (define-cell-binding name (reactive-cell value)))))
+
+    ;;> Bind a reactive variable whose assignments do not enter undo history.
+    (define-syntax define-transient
+      (syntax-rules ()
+        ((_ name value) (define-cell-binding name (transient-cell value)))))
 
     (define-syntax define-cell-binding
       (syntax-rules ()

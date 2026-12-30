@@ -15,13 +15,15 @@ DIST = ROOT / "dist"
 LIBRARIES = {
     "reactive.sld",
     "reactive/core.sld",
+    "reactive/dom.sld",
+    "reactive/resource.sld",
     "reactive/flow.sld",
     "reactive/retention.sld",
 }
 
 
 def check_sources(directory):
-    """Require the four core libraries with no Qt library mixed in."""
+    """Require the core libraries with no Qt library mixed in."""
     paths = {str(path.relative_to(directory)) for path in directory.rglob("*.sld")}
     if paths != LIBRARIES:
         raise RuntimeError(f"Unexpected libraries in {directory}: {paths}")

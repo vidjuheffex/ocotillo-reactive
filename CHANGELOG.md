@@ -5,6 +5,21 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add `define-mutation` for future-backed writes, optimistic rollback,
+  retries, resource invalidation and serialized snapshot saves.
+- Use `action` for browser callbacks and `keyed` around component calls.
+- Track future-returning reads with `(reactive resource)`, including retries,
+  cancellation hooks, latest-result protection and lifecycle disposal.
+- Add `define-transient` for reactive state outside undo and redo history.
+- Support procedure-based client components, keyed instances and nested
+  `bind` and `reactive` expressions in browser SXML.
+- Isolate nested watcher registration so a child update does not invalidate
+  the computation that created the watcher.
+- Add `(reactive dom)` for two-way form bindings and reactive SXML regions
+  with scoped listener and watcher cleanup on the JavaScript target.
+- Match SXML siblings by key and tag to preserve edited controls, focus
+  and text selection when reordering rows.
+
 ## [0.6.14] - 2026-12-29
 
 - Both packages now require Ocotillo 0.16.6 or later.
