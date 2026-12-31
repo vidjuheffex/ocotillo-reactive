@@ -37,7 +37,7 @@ Each click updates the number of places and enables Undo.
   (window "Dinner table"
     (label (string-append "Places to set: " (number->string places)))
     (button "Invite a guest"
-      (on clicked () (set! guests (+ guests 1))))
+      (on clicked () (undoable (set! guests (+ guests 1)))))
     (button "Undo" (properties (enabled can-undo?))
       (on clicked () (undo)))))
 ```

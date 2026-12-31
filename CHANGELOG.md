@@ -5,6 +5,27 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Undo history is now opt-in. Wrap an action in `(undoable ...)` to record
+  one step per history. Plain assignments and `batch` leave undo and redo
+  stacks intact. Qt two-way bindings and explicit document edits still
+  record changes.
+- Replace `define-transient` with `define-reactive`. Move any UI updates
+  that should stay out of history outside the recorded action.
+
+### Migration
+
+Use `(undoable (set! count (+ count 1)))` for a single action. To defer
+watchers as well, wrap the existing batch in `undoable`.
+
+```scheme
+(undoable
+  (batch
+    (set! x 10)
+    (set! y 20)))
+```
+
 ## [0.8.0] - 2026-12-30
 
 - Add cancellable nested edits with live previews, per-history limits,

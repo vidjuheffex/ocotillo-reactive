@@ -60,21 +60,31 @@ expands into a cell update. Assigning a computed name is a syntax error.
 
 ## Undo
 
-Each click below reverses one step and updates every dependent control.
+Ordinary assignments and `batch` leave history alone. Wrap the action you
+want to reverse in `undoable`. A watcher of both coordinates sees both
+changes as they happen. Add `batch` to publish only the final position.
 
 ```scheme
-(define quiet (properties (class "quiet")))
-(button "Undo" (properties quiet (enabled can-undo?))
-  (on clicked () (undo)))
+(define-reactive x 0)
+(define-reactive y 0)
+
+(undoable (set! x 1) (set! y 2))          ; two notifications, one step
+(undoable (batch (set! x 3) (set! y 4)))  ; one notification, one step
+(undo)                                    ; back to (1, 2)
 ```
 
-A button handler, a batch or a section of a flow between waits creates one
-step per history. A single assignment outside a batch also creates a step.
-Changes made by watchers belong to that update. Sliders group successive
-changes during a drag. See [binding options](controls.md#override-a-constructor-binding).
+Nested `undoable` forms share the outer step. Separate actions within a
+batch create separate steps. Each affected history gets its own step.
+Watcher writes count when the watcher runs inside the action. An enclosing
+batch can defer watchers until after the action closes. Wrap each synchronous
+part of a flow separately. If an action raises, its changes remain undoable.
+Use `call-with-edit` for rollback on failure.
+
+Qt two-way bindings record edits and group slider drags automatically.
+See [binding options](controls.md#override-a-constructor-binding).
 
 - A step that ends where it started leaves no entry. By default each history keeps the last 100 steps.
-- A new change after undo clears the redo stack. That includes a watcher writing a different value during undo.
+- A new recorded step clears redo. Unrecorded writes leave both stacks intact, so undo or redo can overwrite a later unrecorded write to the same cell.
 - Undo restores Scheme values. It cannot reverse an external action such as a payment. The cart calls `(forget-history)` after checkout.
 - To isolate edits by document, [give each document its own history](embedding.md).
 
@@ -138,7 +148,7 @@ For independent I/O or computation, see [Background work](async.md).
 Create a history per document and select it when defining the document's
 cells. Keep the history alive when replacing views. Use immutable values
 for undoable data. History records assignments, so in-place mutations of
-an object, external I/O and transient state are outside rollback.
+an object and external I/O are outside rollback.
 
 ```scheme
 (define document (make-history (history-limit 200)))
@@ -156,8 +166,7 @@ an object, external I/O and transient state are outside rollback.
 
 Each update batches its writes and publishes a live preview. An outer
 batch still defers watchers. All writes to this history until the edit
-ends belong to it, including watcher writes. Keep unrelated state transient
-or in another history. Edits nest in stack order. Committing a child folds
+ends belong to it, including watcher writes. Keep unrelated state in another history. Edits nest in stack order. Committing a child folds
 its changes into its parent. Cancelling a child restores the child's starting
 values. An exception during an update cancels that edit and propagates.
 
@@ -181,6 +190,7 @@ abandoned without losing the existing redo branch.
 | `(define-computed name expression)` | Cache an expression and recompute it on demand after a dependency changes. |
 | `(watch expression procedure)` | Calls the procedure with the expression's value now, and again each time the value has changed after an assignment. Returns a procedure that stops the watcher. |
 | `(batch body ...)` | Defer watcher notifications until the end of the batch. Reads still see the latest values. |
+| `(undoable body ...)` | Record changes as one step per history. Watcher timing stays unchanged. |
 | `(undo [history])` | Restore the values from before the last step, if available. |
 | `(redo [history])` | Reapply the most recently undone step, if available. |
 | `can-undo?`, `can-redo?` | Whether `(undo)` and `(redo)` have a step. Read and followed as computed variables are. |

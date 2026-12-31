@@ -14,9 +14,10 @@
 
 
 (define (preset r g b)
-  (set! red r)
-  (set! green g)
-  (set! blue b))
+  (undoable
+    (set! red r)
+    (set! green g)
+    (set! blue b)))
 
 (define (apply-hex value)
   (when (is-a? (fullmatch "#?[0-9A-Fa-f]{6}" value) Match)

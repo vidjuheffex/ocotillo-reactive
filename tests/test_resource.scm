@@ -22,7 +22,7 @@
   (settle)
   (test-equal "demand a lazy future" 4 (resource-value answer))
   (test-assert "status updates leave undo empty" (not can-undo?))
-  (batch (set! input 3) (set! input -1))
+  (undoable (batch (set! input 3) (set! input -1)))
   (settle)
   (test-equal "one request per batch" 2 requests)
   (test-assert (failed? answer))

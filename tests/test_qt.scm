@@ -51,7 +51,7 @@
 (define shown '())
 (watch total (lambda (value) (set! shown (cons value shown))))
 (set! shown '())
-(define restock (button "Restock" (set! count 10) (set! price 5)))
+(define restock (button "Restock" (undoable (set! count 10) (set! price 5))))
 (.click restock)
 (test-equal "a button's assignments show up together" '(50) shown)
 

@@ -24,7 +24,8 @@
 (define (move! offset)
   (let ((dest (+ position offset)))
     (when (< -1 dest (vector-length order))
-      (set! order (with-value (with-value order position (vector-ref order dest)) dest cue)))))
+      (undoable
+        (set! order (with-value (with-value order position (vector-ref order dest)) dest cue))))))
 ;; Reuse vacant custom IDs so repeated insert/delete cycles stay bounded.
 (define (insert-cue!)
   (let* ((row (+ position 1))
@@ -34,12 +35,13 @@
       (if (= id (vector-length entries))
           (vector-append entries (vector value))
           (with-value entries id value)))
-    (batch
-      (set! titles (store titles "New cue"))
-      (set! durations (store durations 2))
-      (set! order (vector-append (vector-copy order 0 row) (vector id)
-                                 (vector-copy order row)))
-      (set! cue id))))
+    (undoable
+      (batch
+        (set! titles (store titles "New cue"))
+        (set! durations (store durations 2))
+        (set! order (vector-append (vector-copy order 0 row) (vector id)
+                                   (vector-copy order row)))
+        (set! cue id)))))
 
 (define-reactive playing? #f)
 (define (delete-cue!)
@@ -48,10 +50,11 @@
            (remaining (vector-append (vector-copy order 0 row)
                                      (vector-copy order (+ row 1))))
            (count (vector-length remaining)))
-      (batch
-        (set! order remaining)
-        (set! cue (and (> count 0) (vector-ref remaining (modulo row count))))
-        (when (= count 0) (set! playing? #f))))))
+      (undoable
+        (batch
+          (set! order remaining)
+          (set! cue (and (> count 0) (vector-ref remaining (modulo row count))))
+          (when (= count 0) (set! playing? #f)))))))
 
 (define-computed current
   (cond ((not cue) '#("" "#111725" "Insert a cue to start a rehearsal."))
@@ -102,12 +105,14 @@
 
 (define (rename-cue! id text)
   (unless (string=? text "")
-    (set! titles (with-value titles id text))))
+    (undoable
+      (set! titles (with-value titles id text)))))
 
 (define (set-duration! id text)
   (let ((seconds (string->number text)))
     (when (and (exact-integer? seconds) (<= 1 seconds 3600))
-      (set! durations (with-value durations id seconds)))))
+      (undoable
+        (set! durations (with-value durations id seconds))))))
 
 (define (cue-sheet)
   (define sheet

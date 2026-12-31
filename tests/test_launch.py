@@ -95,7 +95,7 @@ class LaunchTest(unittest.TestCase):
                             (layoutAlignment (if (zero? count) 'top 'bottom)))
                 (label (number->string count))
                 (space (* count 8))
-                (button "Add" (on clicked () (set! count (+ count 1))))))
+                (button "Add" (on clicked () (undoable (set! count (+ count 1)))))))
         """
         self.source.write_text(source)
         host, data = object(), {"items": []}
@@ -222,7 +222,7 @@ class LaunchTest(unittest.TestCase):
                 (define (panel)
                   (window title
                     (label (number->string count))
-                    (button "Add" (on clicked () (set! count (+ count 1))))
+                    (button "Add" (on clicked () (undoable (set! count (+ count 1)))))
                     (button "Undo" (on clicked () (undo)))))
             """)
             window = launch(path, live=True)

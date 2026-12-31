@@ -43,8 +43,8 @@
       (properties (class "caption")))
     (row
       (button "−" (properties requires-items)
-        (on clicked () (set! count (- count 1))))
-      (button "+" (on clicked () (set! count (+ count 1)))))
+        (on clicked () (undoable (set! count (- count 1)))))
+      (button "+" (on clicked () (undoable (set! count (+ count 1))))))
     (button "Check out"
       (properties primary requires-items)
       (on clicked () (checkout)))

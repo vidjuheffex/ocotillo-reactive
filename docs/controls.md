@@ -421,8 +421,7 @@ Use distinct parameter names for arguments and literal Qt property names.
 A `group` clause creates a fresh token at the first signal and releases it
 at the second. Outside that interval each change is a separate step.
 `(call-with-undo-group token thunk)` also works inside a batched `on` handler.
-Each history remembers the token of its pending writes until commit.
-Mixed groups in one batch form a single separate step. Adjacent steps with
+Separate groups within a batch keep their own steps. Adjacent steps with
 the same token merge. Returning to the starting value removes the step.
 
 ### Containers and painting

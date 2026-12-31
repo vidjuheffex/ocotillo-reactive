@@ -28,7 +28,7 @@ class DomTests(unittest.TestCase):
                            (= lookups 1))
                 (error "unexpected DOM state")))
             (check "0" "0" #f)
-            (set! n 1)
+            (undoable (set! n 1))
             (check "1" "1" #t)
             (stop!)
             (stop!)

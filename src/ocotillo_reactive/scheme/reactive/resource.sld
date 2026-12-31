@@ -6,7 +6,8 @@
           define-mutation pending? mutation-status mutation-value mutation-error
           retry! dispose-mutation!)
   (import (scheme base) (scheme cxr) (ocotillo futures)
-          (only (reactive) define-transient watch batch on-dispose))
+          (only (reactive core) define-cell-binding transient-cell)
+          (only (reactive) watch batch on-dispose))
   (begin
     ;;> During a load, a procedure accepting a zero-argument transport
     ;;> cancellation callback. Outside a load the value is false.
@@ -56,7 +57,7 @@
     (define (dispose-mutation! m) ((caddr (m controls))))
 
     (define (make-mutation send snapshots? initial optimistic invalidate!)
-      (define-transient state (list 'idle #f #f))
+      (define-cell-binding state (transient-cell (list 'idle #f #f)))
       (define saved initial)
       (define latest #f)
       (define withdraw #f)
@@ -139,8 +140,8 @@
          (define-mutation name send (invalidate)))))
 
     (define (start-resource load)
-      (define-transient state (list 'loading #f #f))
-      (define-transient revision 0)
+      (define-cell-binding state (transient-cell (list 'loading #f #f)))
+      (define-cell-binding revision (transient-cell 0))
       (define last-value #f)
       (define current #f)
       (define closed? #f)

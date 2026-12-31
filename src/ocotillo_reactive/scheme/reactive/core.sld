@@ -7,7 +7,7 @@
 ;;   (define-reactive price 12.50)
 ;;   (define-computed total (* count price))
 ;;
-;;   (set! count 3)
+;;   (undoable (set! count 3))
 ;;   total                               ; => 37.5
 ;;
 ;; Each is a keyword and not a variable. `count` written alone stands for
@@ -31,7 +31,7 @@
 
 (define-library (reactive core)
   (export define-cell-binding reactive-cell transient-cell
-          define-reactive define-reactive-once define-transient define-computed watch batch
+          define-reactive define-reactive-once define-computed watch batch undoable
           on-dispose call-with-undo-group
           make-history current-history history-can-undo? history-can-redo?
           history-limit history-undo-count history-redo-count history-undo-label history-redo-label
@@ -78,7 +78,6 @@
     ;; True during a batch, an update and an evaluation. The watchers
     ;; aren't called for an assignment made then until it ends.
     (define busy? (make-parameter #f))
-    (define watching? (make-parameter #f))
 
     ;; Whether a reactive variable has changed since the watchers were last
     ;; called.
@@ -140,56 +139,31 @@
           (set! changed? #t))
         (not same?)))
 
-    ;; Assigns a reactive variable's cell. The value it had is noted in the
-    ;; step under way, unless the step has an earlier one.
+    ;; Capture the first value per cell, independently of watcher scheduling.
     (define (cell-set! cell value)
-      (let ((old (cell-value cell)))
-        (when (and (assign! cell value) (cell-history cell))
-          (let* ((history (cell-history cell)) (step (history-step history)))
-            ;; The handler may leave its group before an outer batch commits.
-            ;; Mixed batches stand alone. Watchers follow the initiating edit.
-            (cond ((null? step)
-                   (set-step-group! history (undo-group))
-                   (set! pending (cons history pending)))
-                  ((and (not (watching?)) (not (eq? (step-group history) (undo-group))))
-                   (set-step-group! history #f)))
+      (let ((old (cell-value cell)) (h (cell-history cell)))
+        (when (and (assign! cell value) h (or (recording?) (active-edit h)))
+          (let ((step (history-step h)))
+            (when (and (null? step) (not (active-edit h)))
+              (set! pending (cons h pending)))
             (unless (assq cell step)
-              (set-history-step! history (cons (cons cell old) step))))))
+              (set-history-step! h (cons (cons cell old) step))))))
       (update!))
 
-    ;; Calls the watchers and then ends the step, unless a batch, an update
-    ;; or an evaluation is under way, at whose end this is called again. A
-    ;; watcher may assign a reactive variable, and the end of a step changes
-    ;; whether there's one to undo, so this repeats until nothing is left
-    ;; of either.
     (define (update!)
       (unless (busy?)
         (parameterize ((busy? #t))
           (let settle ()
-            (cond (changed?
-                   (set! changed? #f)
-                   (parameterize ((watching? #t))
-                     (for-each (lambda (watcher) (watcher)) watchers))
-                   (settle))
-                  ((pair? pending)
-                   (end-step! (car pending))
-                   (settle)))))))
+            (when changed?
+              (set! changed? #f)
+              (for-each (lambda (watcher) (watcher)) watchers)
+              (settle))))))
 
-    ;; Undo.
-    ;;
-    ;; A step is the assignments from one update to the next: a single
-    ;; assignment, or those of a batch, with what the watchers assigned for
-    ;; them. It is kept as a list with a pair for each cell, of the cell and
-    ;; the value to give it. `undo-steps` has the steps that can be undone,
-    ;; the last first, with the values the cells had before each. For
-    ;; `redo-steps` they are the values the cells had after it.
-    ;;
     ;; Each stack entry pairs an optional label with its cell changes.
     (define-record-type history
-      (%make-history step token undo redo group limit active counts labels)
+      (%make-history step undo redo group limit active counts labels)
       history?
       (step history-step set-history-step!)
-      (token step-group set-step-group!)
       (undo history-undo set-history-undo!)
       (redo history-redo set-history-redo!)
       (group history-group set-history-group!)
@@ -209,18 +183,29 @@
       (unless (or (null? options)
                   (and (null? (cdr options)) (limit-option? (car options))))
         (error "expected one history-limit option"))
-      (%make-history '() #f '() '() #f
+      (%make-history '() '() '() #f
         (if (null? options) 100 (limit-value (car options))) #f
         (transient-cell '(0 . 0)) (transient-cell '(#f . #f))))
     (define current-history (make-parameter (make-history)))
-    ;; Only histories with unfinished assignments need settling after a batch.
     (define pending '())
+    (define recording? (make-parameter #f))
 
-    ;; Adjacent updates made with the same token share a history entry.
-    ;; Watchers still run after each update, even across Qt event callbacks.
-    (define undo-group (make-parameter #f))
+    ;; Nested commands share the outer boundary. Close the step even on
+    ;; exceptional exits so a later command cannot inherit earlier writes.
     (define (call-with-undo-group token thunk)
-      (parameterize ((undo-group token)) (thunk)))
+      (if (recording?)
+          (thunk)
+          (dynamic-wind
+            (lambda () #f)
+            (lambda () (parameterize ((recording? #t)) (thunk)))
+            (lambda ()
+              (for-each (lambda (h) (finish-step! h token)) pending)
+              (update!)))))
+
+    ;;> Record synchronous changes as one undo step without delaying watchers.
+    (define-syntax undoable
+      (syntax-rules ()
+        ((_ body ...) (call-with-undo-group #f (lambda () body ...)))))
 
     (define (note-steps! h)
       (define (top stack) (and (pair? stack) (caar stack)))
@@ -267,11 +252,12 @@
       (history document) (parent parent-edit) (label edit-label)
       (changes originals set-originals!) (open? edit-active? set-edit-active!))
 
-    (define (end-step! h)
-      (let ((changes (changes-made (history-step h))) (token (step-group h))
+    (define (end-step! h) (finish-step! h #f))
+
+    (define (finish-step! h token)
+      (let ((changes (changes-made (history-step h)))
             (edit (active-edit h)))
         (set-history-step! h '())
-        (set-step-group! h #f)
         (set! pending (without h pending))
         (if edit
             (set-originals! edit (merge-changes (originals edit) changes))
@@ -372,7 +358,6 @@
         (set-active-edit! h #f)
         (set-history-group! h #f)
         (set-history-step! h '())
-        (set-step-group! h #f)
         (set! pending (without h pending))
         (set-history-undo! h '())
         (set-history-redo! h '())
@@ -436,11 +421,6 @@
     (define-syntax define-reactive
       (syntax-rules ()
         ((_ name value) (define-cell-binding name (reactive-cell value)))))
-
-    ;;> Bind a reactive variable whose assignments do not enter undo history.
-    (define-syntax define-transient
-      (syntax-rules ()
-        ((_ name value) (define-cell-binding name (transient-cell value)))))
 
     (define-syntax define-cell-binding
       (syntax-rules ()

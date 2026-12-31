@@ -60,8 +60,15 @@ time inside an asynchronous task is too late.
   zero-argument abort procedure with `(resource-cancel-hook)` during setup.
   Without a transport hook the underlying work may still run.
 
-Resource updates do not enter undo history. Use `define-transient` for UI
-state such as a filter that should also stay out of history.
+Use `define-reactive` for both document and UI state. Wrap actions in
+`undoable` to record them. Add `batch` when watchers should see only the
+final values. Resource status updates stay outside history.
+
+```scheme
+(define-reactive count 0)
+(define (increment)
+  (undoable (set! count (+ count 1))))
+```
 
 ## Write through a mutation
 
@@ -203,7 +210,7 @@ The watcher prints 30, 50 and 30 again after undo.
 (define-computed total (* 10 quantity))
 (define stop! (watch total (lambda (value) (display value) (newline))))
 
-(set! quantity 5)
+(undoable (set! quantity 5))
 (undo)
 (stop!)
 ```
@@ -223,7 +230,7 @@ With `ocotillo-reactive-qt` installed, save this as `dinner.scm` and run
   (window "Dinner table"
     (label (string-append "Places to set: " (number->string places)))
     (button "Invite a guest"
-      (on clicked () (set! guests (+ guests 1))))
+      (on clicked () (undoable (set! guests (+ guests 1)))))
     (button "Undo" (properties (enabled can-undo?))
       (on clicked () (undo)))))
 ```

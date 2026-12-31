@@ -31,7 +31,7 @@ Save this as `example.scm` beside `reactive.sld`. From that directory, run
 (define-computed total (* 10 quantity))
 (define stop! (watch total (lambda (value) (display value) (newline))))
 
-(set! quantity 5)
+(undoable (set! quantity 5))
 (undo)
 (stop!)
 ```

@@ -35,7 +35,7 @@
 (test-equal "independent value changes remain separate edits" 14 red)
 (.setSliderDown volume #t)
 (.setSliderPosition volume 20)
-(set! green 90)
+(undoable (set! green 90))
 (.setSliderPosition volume 25)
 (.setSliderDown volume #f)
 (undo)

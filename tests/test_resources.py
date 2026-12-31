@@ -30,7 +30,7 @@ class ResourceTests(unittest.TestCase):
             (expect 'ready "new")
             (await (promise->future (tick "first" "old")))
             (expect 'ready "new")
-            (set! query "invalid")
+            (undoable (set! query "invalid"))
             (expect 'failed "new")
             (unless (eq? (resource-error r) 'invalid-input) (error "missing error"))
             (undo)
@@ -67,7 +67,7 @@ class ResourceTests(unittest.TestCase):
         module = compile_javascript("""
             (import (scheme base) (ocotillo javascript) (ocotillo futures)
                     (reactive) (reactive resource))
-            (define-transient count 0)
+            (define-reactive count 0)
             (define attempts 0)
             (define reads 0)
             (define (load)

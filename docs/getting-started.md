@@ -42,7 +42,7 @@ either package.
 (define-computed total (* 10 quantity))
 (define stop! (watch total (lambda (value) (display value) (newline))))
 
-(set! quantity 5)
+(undoable (set! quantity 5))
 (undo)
 (stop!)
 ```
@@ -84,13 +84,13 @@ With `ocotillo-reactive-qt` installed, save this as `dinner.scm` and run
   (window "Dinner table"
     (label (string-append "Places to set: " (number->string places)))
     (button "Invite a guest"
-      (on clicked () (set! guests (+ guests 1))))
+      (on clicked () (undoable (set! guests (+ guests 1)))))
     (button "Undo" (properties (enabled can-undo?))
       (on clicked () (undo)))))
 ```
 
 Invite two guests and click Undo. The label follows `places` and the button
-follows `can-undo?`. A button handler batches its assignments into one undo step.
+follows `can-undo?`. The handler batches notifications. `undoable` records the change.
 
 ## Widget properties and signals
 
@@ -105,7 +105,7 @@ follows its own reactive inputs. Give a group a name to reuse it.
 
 (button "Invite a guest"
   (properties primary (enabled (< guests 8)))
-  (on clicked () (set! guests (+ guests 1))))
+  (on clicked () (undoable (set! guests (+ guests 1)))))
 ```
 
 The button has a minimum height of 32 and disables itself at eight
