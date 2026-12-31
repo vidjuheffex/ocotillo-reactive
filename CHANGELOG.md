@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
 ### Breaking changes
 
 - Undo history is now opt-in. Wrap an action in `(undoable ...)` to record
@@ -256,7 +258,8 @@ watchers as well, wrap the existing batch in `undoable`.
 - Flows for multi-step interactions and background work.
 - Live reload, Python embedding, a widget catalog and runnable examples.
 
-[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.14...v0.7.0
 [0.6.14]: https://github.com/vidjuheffex/ocotillo-reactive/compare/v0.6.13...v0.6.14
