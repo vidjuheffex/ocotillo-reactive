@@ -7,7 +7,7 @@ test:
 
 test-chibi:
 	@mkdir -p dist/chibi-tests
-	@set -e; cd dist/chibi-tests; for suite in reactive flow; do \
+	@set -e; cd dist/chibi-tests; for suite in reactive edits flow; do \
 		chibi-scheme -I ../../src/ocotillo_reactive/scheme -I ../../tests "../../tests/test_$$suite.scm"; \
 	done
 

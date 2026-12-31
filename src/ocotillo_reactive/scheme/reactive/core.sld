@@ -34,6 +34,8 @@
           define-reactive define-reactive-once define-transient define-computed watch batch
           on-dispose call-with-undo-group
           make-history current-history history-can-undo? history-can-redo?
+          history-limit history-undo-count history-redo-count history-undo-label history-redo-label
+          begin-edit! update-edit! commit-edit! cancel-edit! edit-active? call-with-edit
           undo redo can-undo? can-redo? forget-history)
   (import (scheme base)
           (srfi 211 identifier-syntax))
@@ -182,27 +184,37 @@
     ;; the last first, with the values the cells had before each. For
     ;; `redo-steps` they are the values the cells had after it.
     ;;
-    ;; The steps hold their cells and values, so only the last `step-limit`
-    ;; are kept. Undoing a step assigns its cells and nothing else: what the
-    ;; program did besides isn't taken back.
+    ;; Each stack entry pairs an optional label with its cell changes.
     (define-record-type history
-      (%make-history step token undo redo group undoable redoable)
+      (%make-history step token undo redo group limit active counts labels)
       history?
       (step history-step set-history-step!)
       (token step-group set-step-group!)
       (undo history-undo set-history-undo!)
       (redo history-redo set-history-redo!)
       (group history-group set-history-group!)
-      (undoable history-undoable)
-      (redoable history-redoable))
+      (limit step-limit)
+      (active active-edit set-active-edit!)
+      (counts counts)
+      (labels labels))
 
-    (define (make-history)
-      (define (flag) (make-cell #f #f #f #f '() '() #f))
-      (%make-history '() #f '() '() #f (flag) (flag)))
+    (define-record-type limit-option
+      (limit-option-of n) limit-option? (n limit-value))
+
+    (define (history-limit n)
+      (unless (and (exact-integer? n) (positive? n)) (error "expected positive history limit"))
+      (limit-option-of n))
+
+    (define (make-history . options)
+      (unless (or (null? options)
+                  (and (null? (cdr options)) (limit-option? (car options))))
+        (error "expected one history-limit option"))
+      (%make-history '() #f '() '() #f
+        (if (null? options) 100 (limit-value (car options))) #f
+        (transient-cell '(0 . 0)) (transient-cell '(#f . #f))))
     (define current-history (make-parameter (make-history)))
     ;; Only histories with unfinished assignments need settling after a batch.
     (define pending '())
-    (define step-limit 100)
 
     ;; Adjacent updates made with the same token share a history entry.
     ;; Watchers still run after each update, even across Qt event callbacks.
@@ -210,11 +222,10 @@
     (define (call-with-undo-group token thunk)
       (parameterize ((undo-group token)) (thunk)))
 
-    ;; Whether there's a step to undo, and one to redo. They are cells so
-    ;; that an expression which reads one is evaluated again when it changes.
     (define (note-steps! h)
-      (assign! (history-undoable h) (pair? (history-undo h)))
-      (assign! (history-redoable h) (pair? (history-redo h))))
+      (define (top stack) (and (pair? stack) (caar stack)))
+      (assign! (counts h) (cons (length (history-undo h)) (length (history-redo h))))
+      (assign! (labels h) (cons (top (history-undo h)) (top (history-redo h)))))
 
     (define (first-of count items)
       (if (or (= count 0) (null? items))
@@ -233,26 +244,38 @@
             ((assq (caar changes) original) (filter-new-changes (cdr changes) original))
             (else (cons (car changes) (filter-new-changes (cdr changes) original)))))
 
-    ;; Ends the step under way. If it changed a cell it can be undone from
-    ;; now on, and what was undone before it can't be redone.
+    (define (merge-changes original changes)
+      (changes-made (append original (filter-new-changes changes original))))
+
+    ;; Only a changed outer commit can evict a step or invalidate redo.
+    (define (record-step! h changes token label)
+      (when (pair? changes)
+        (let ((past (history-undo h)))
+          (if (and token (eq? (history-group h) token) (pair? past))
+              (let ((merged (merge-changes (cdar past) changes)))
+                (set-history-undo! h (if (null? merged) (cdr past)
+                                         (cons (cons label merged) (cdr past))))
+                (when (null? merged) (set-history-group! h #f)))
+              (begin
+                (set-history-undo! h (first-of (step-limit h) (cons (cons label changes) past)))
+                (set-history-group! h token))))
+        (set-history-redo! h '())
+        (note-steps! h)))
+
+    (define-record-type edit
+      (new-edit history parent label changes open?) edit?
+      (history document) (parent parent-edit) (label edit-label)
+      (changes originals set-originals!) (open? edit-active? set-edit-active!))
+
     (define (end-step! h)
-      (let ((changes (changes-made (history-step h))) (token (step-group h)))
+      (let ((changes (changes-made (history-step h))) (token (step-group h))
+            (edit (active-edit h)))
         (set-history-step! h '())
         (set-step-group! h #f)
         (set! pending (without h pending))
-        (when (pair? changes)
-          (if (and (history-group h) (eq? (history-group h) token) (pair? (history-undo h)))
-              (let* ((original (car (history-undo h)))
-                     (added (filter-new-changes changes original))
-                     (merged (changes-made (append original added))))
-                (set-history-undo! h (if (null? merged) (cdr (history-undo h))
-                                     (cons merged (cdr (history-undo h)))))
-                (when (null? merged) (set-history-group! h #f)))
-              (begin
-                (set-history-undo! h (first-of step-limit (cons changes (history-undo h))))
-                (set-history-group! h token)))
-          (set-history-redo! h '())
-          (note-steps! h))))
+        (if edit
+            (set-originals! edit (merge-changes (originals edit) changes))
+            (record-step! h changes token #f))))
 
     ;; Gives each cell the value it's listed with, and returns the changes
     ;; that take that back.
@@ -264,39 +287,89 @@
                (cons cell taken)))
            changes))
 
-    ;; (undo) takes back the last step that hasn't been undone: each
-    ;; variable assigned in it has the value it had before. Without such a
-    ;; step it does nothing. In a batch, what the batch has assigned so far
-    ;; is the last step.
-    (define (undo . histories)
-      (let ((h (if (null? histories) (current-history) (car histories))))
-        (end-step! h)
-        (set-history-group! h #f)
-        (when (pair? (history-undo h))
-          (let ((changes (car (history-undo h))))
-            (set-history-undo! h (cdr (history-undo h)))
-            (set-history-redo! h (cons (make-changes! changes) (history-redo h)))
-            (note-steps! h)
-            (update!)))))
+    ;;> Start a document edit, optionally naming its eventual undo step.
+    (define (begin-edit! h . label)
+      (unless (or (null? label) (and (null? (cdr label)) (string? (car label))))
+        (error "expected an optional edit label"))
+      (end-step! h)
+      (let ((edit (new-edit h (active-edit h) (and (pair? label) (car label)) '() #t)))
+        (set-active-edit! h edit)
+        edit))
 
-    ;; (redo) makes the step that was last undone again. Without one it
-    ;; does nothing, and there is none once a variable has been assigned
-    ;; after the undo.
-    (define (redo . histories)
-      (let ((h (if (null? histories) (current-history) (car histories))))
+    (define (check-edit! edit)
+      (unless (and (edit-active? edit) (eq? edit (active-edit (document edit))))
+        (error "expected the innermost open edit")))
+
+    (define (finish! edit save?)
+      (check-edit! edit)
+      (let ((h (document edit)) (parent (parent-edit edit)))
         (end-step! h)
-        (set-history-group! h #f)
-        (when (pair? (history-redo h))
-          (let ((changes (car (history-redo h))))
-            (set-history-redo! h (cdr (history-redo h)))
-            (set-history-undo! h (cons (make-changes! changes) (history-undo h)))
-            (note-steps! h)
-            (update!)))))
+        (set-active-edit! h parent)
+        (set-edit-active! edit #f)
+        (let ((changes (originals edit)))
+          (set-originals! edit '())
+          (cond ((not save?) (make-changes! changes))
+                (parent (set-originals! parent (merge-changes (originals parent) changes)))
+                (else (record-step! h changes #f (edit-label edit)))))
+        (update!)))
+
+    (define (commit-edit! edit) (finish! edit #t))
+    (define (cancel-edit! edit) (finish! edit #f))
+
+    ;; Unwind children without publishing any intermediate restored state.
+    (define (abort-through! edit)
+      (let ((h (document edit)))
+        (parameterize ((busy? #t))
+          (let loop ()
+            (when (edit-active? edit)
+              (cancel-edit! (active-edit h))
+              (loop))))
+        (update!)))
+
+    ;;> Publish one coherent preview. An exception cancels this edit.
+    (define (update-edit! edit thunk)
+      (check-edit! edit)
+      (guard (e (else (abort-through! edit) (raise e)))
+        (call-in-batch thunk)))
+
+    ;;> Commit a synchronous command or restore its document on failure.
+    (define (call-with-edit h thunk . label)
+      (let* ((edit (apply begin-edit! h label))
+             (result (update-edit! edit thunk)))
+        (commit-edit! edit)
+        result))
+
+    (define (replay! h backward?)
+      (if (active-edit h)
+          (let root ((edit (active-edit h)))
+            (if (parent-edit edit) (root (parent-edit edit)) (abort-through! edit)))
+          (begin
+            (end-step! h)
+            (set-history-group! h #f)
+            (let ((from (if backward? (history-undo h) (history-redo h)))
+                  (to (if backward? (history-redo h) (history-undo h))))
+              (when (pair? from)
+                (let ((reverse-step (cons (caar from) (make-changes! (cdar from)))))
+                  ((if backward? set-history-undo! set-history-redo!) h (cdr from))
+                  ((if backward? set-history-redo! set-history-undo!) h (cons reverse-step to)))
+                (note-steps! h)
+                (update!))))))
+
+    (define (undo . histories)
+      (replay! (if (null? histories) (current-history) (car histories)) #t))
+    (define (redo . histories)
+      (replay! (if (null? histories) (current-history) (car histories)) #f))
 
     ;; (forget-history) leaves nothing to undo or redo, also of what a batch
     ;; that is under way has assigned. The variables keep their values.
     (define (forget-history . histories)
       (let ((h (if (null? histories) (current-history) (car histories))))
+        (let discard ((edit (active-edit h)))
+          (when edit
+            (set-edit-active! edit #f)
+            (set-originals! edit '())
+            (discard (parent-edit edit))))
+        (set-active-edit! h #f)
         (set-history-group! h #f)
         (set-history-step! h '())
         (set-step-group! h #f)
@@ -309,8 +382,12 @@
     ;; `can-undo?` is whether `(undo)` has a step to take back, and
     ;; `can-redo?` whether `(redo)` has one to make again. Each is read as a
     ;; computed variable is, and followed as one.
-    (define (history-can-undo? h) (cell-ref (history-undoable h)))
-    (define (history-can-redo? h) (cell-ref (history-redoable h)))
+    (define (history-undo-count h) (car (cell-ref (counts h))))
+    (define (history-redo-count h) (cdr (cell-ref (counts h))))
+    (define (history-undo-label h) (car (cell-ref (labels h))))
+    (define (history-redo-label h) (cdr (cell-ref (labels h))))
+    (define (history-can-undo? h) (positive? (history-undo-count h)))
+    (define (history-can-redo? h) (positive? (history-redo-count h)))
 
     (define-syntax can-undo?
       (identifier-syntax (history-can-undo? (current-history))))

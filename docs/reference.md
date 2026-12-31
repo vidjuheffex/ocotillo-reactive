@@ -73,7 +73,7 @@ step per history. A single assignment outside a batch also creates a step.
 Changes made by watchers belong to that update. Sliders group successive
 changes during a drag. See [binding options](controls.md#override-a-constructor-binding).
 
-- A step that ends where it started leaves no entry. Each history keeps the last 100 steps.
+- A step that ends where it started leaves no entry. By default each history keeps the last 100 steps.
 - A new change after undo clears the redo stack. That includes a watcher writing a different value during undo.
 - Undo restores Scheme values. It cannot reverse an external action such as a payment. The cart calls `(forget-history)` after checkout.
 - To isolate edits by document, [give each document its own history](embedding.md).
@@ -133,6 +133,44 @@ For other Scheme implementations, see [how suspension affects `dynamic-wind`](st
 
 For independent I/O or computation, see [Background work](async.md).
 
+## Cancellable document edits
+
+Create a history per document and select it when defining the document's
+cells. Keep the history alive when replacing views. Use immutable values
+for undoable data. History records assignments, so in-place mutations of
+an object, external I/O and transient state are outside rollback.
+
+```scheme
+(define document (make-history (history-limit 200)))
+(parameterize ((current-history document))
+  (define-reactive x 0)
+  (define-reactive y 0)
+  (define drag (begin-edit! document "Move"))
+  (update-edit! drag (lambda () (set! x 10) (set! y 4)))
+  (update-edit! drag (lambda () (set! x 20) (set! y 8)))
+  (commit-edit! drag)
+  (undo document)
+  (redo document)
+  (call-with-edit document (lambda () (set! x 0) (set! y 0)) "Reset"))
+```
+
+Each update batches its writes and publishes a live preview. An outer
+batch still defers watchers. All writes to this history until the edit
+ends belong to it, including watcher writes. Keep unrelated state transient
+or in another history. Edits nest in stack order. Committing a child folds
+its changes into its parent. Cancelling a child restores the child's starting
+values. An exception during an update cancels that edit and propagates.
+
+Only an outer commit with a net change adds a step and clears redo.
+Cancellation restores all recorded values before notifying observers.
+Undo or redo during a gesture cancels the entire open edit first and
+consumes that command. Forgetting history keeps current values and closes
+all edits. Check `edit-active?` before handling a late pointer release.
+
+Use `batch` for consistent notifications and `call-with-undo-group` for
+merging successive committed writes. Use edits when a preview can be
+abandoned without losing the existing redo branch.
+
 ## The forms
 
 `(reactive)` is in `src/ocotillo_reactive/scheme/reactive.sld`. It doesn't use Qt.
@@ -147,8 +185,14 @@ For independent I/O or computation, see [Background work](async.md).
 | `(redo [history])` | Reapply the most recently undone step, if available. |
 | `can-undo?`, `can-redo?` | Whether `(undo)` and `(redo)` have a step. Read and followed as computed variables are. |
 | `(forget-history [history])` | Clear undo and redo while preserving current values. |
-| `(make-history)`, `(current-history)` | Create a history or read the parameter that selects the history for newly created cells. |
+| `(make-history [(history-limit n)])`, `(current-history)` | Create a history or read the parameter that selects the history for newly created cells. |
 | `(history-can-undo? history)`, `(history-can-redo? history)` | Read reactive flags for a specific history. |
+| `(begin-edit! history [label])` | Start an edit with an optional string label. The positive history limit defaults to 100. |
+| `(update-edit! edit thunk)` | Run a synchronous preview and return its result. |
+| `(commit-edit! edit)`, `(cancel-edit! edit)`, `(edit-active? edit)` | Finish, restore or inspect an edit. |
+| `(call-with-edit history thunk [label])` | Run one command and commit on success. |
+| `(history-undo-count history)`, `(history-redo-count history)` | Observe committed stack sizes. |
+| `(history-undo-label history)`, `(history-redo-label history)` | Observe the next command label or `#f` when absent. |
 | `(call-with-undo-group token thunk)` | Merge adjacent changes made under the same group token. |
 | `((on-dispose) stop!)` | Register cleanup in the current disposal scope. Watches register automatically. |
 

@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add cancellable nested edits with live previews, per-history limits,
+  observable counts and optional undo and redo labels. Cancelling an edit
+  restores the document and preserves its redo history.
+- Export `define-transient` from the live launcher as well as the standard library.
+
 ## [0.7.0] - 2026-12-30
 
 - Add `define-mutation` for future-backed writes, optimistic rollback,
