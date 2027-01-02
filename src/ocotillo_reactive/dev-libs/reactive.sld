@@ -7,7 +7,9 @@
           begin-edit! update-edit! commit-edit! cancel-edit! edit-active? call-with-edit
           undo redo can-undo? can-redo? forget-history)
   (import (scheme base)
-          (except (reactive core) define-reactive define-reactive-once)
+          (except (reactive core) define-reactive define-reactive-once define-computed make-history)
+          (rename (only (reactive revision) revision-computed revision-history)
+                  (revision-history make-history))
           (reactive retention)
           (only ocotillo.lang.core declaration-module)
           (srfi 211 explicit-renaming))
@@ -27,6 +29,16 @@
                (parameterize ((binding-module owner))
                  ((retain-cell) 'name (lambda () (reactive-cell value))))
                (reactive-cell value))))))
+
+    (define-syntax define-computed
+      (er-macro-transformer
+        (lambda (form rename compare)
+          (cons (rename 'define-computed-in) (cons (declaration-module) (cdr form))))))
+
+    (define-syntax define-computed-in
+      (syntax-rules ()
+        ((_ owner name expression)
+         (%read-only name (revision-computed owner 'name (lambda () expression))))))
 
     ;; Compatibility spelling for programs written before automatic retention.
     (define-syntax define-reactive-once

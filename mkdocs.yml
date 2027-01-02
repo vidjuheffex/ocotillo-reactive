@@ -33,4 +33,5 @@ nav:
       - Background work: async.md
   - Development:
       - Testing and releases: development.md
+      - Revision audit: revision-audit.md
       - Credits: credits.md

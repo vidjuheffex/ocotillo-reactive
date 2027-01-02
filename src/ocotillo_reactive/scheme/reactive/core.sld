@@ -30,6 +30,11 @@
 ;;   count                               ; => 3
 
 (define-library (reactive core)
+  (cond-expand
+    ((library (reactive revision))
+     (export %begin-revision! %replace-expression! %computed-cell %read-only
+             %match-history! %detach! %check-cell! %validate-cell!))
+    (else))
   (export define-cell-binding reactive-cell transient-cell
           define-reactive define-reactive-once define-computed watch batch undoable
           on-dispose call-with-undo-group
@@ -54,14 +59,14 @@
       cell?
       (history cell-history)
       (value cell-value set-cell-value!)
-      (expression cell-expression)
+      (expression cell-expression set-expression!)
       (stale? cell-stale? set-cell-stale!)
       (failed? cell-failed? set-cell-failed!)
       (sources cell-sources set-cell-sources!)
       (dependents cell-dependents set-cell-dependents!))
 
     (define (reactive-cell value)
-      (make-cell value #f #f #f '() '() (current-history)))
+      (make-cell value #f #f #f '() '() (canonical (current-history))))
 
     ;; Status changes from external work must not create undo steps.
     (define (transient-cell value)
@@ -92,8 +97,28 @@
             ((eq? item (car items)) (cdr items))
             (else (cons (car items) (without item (cdr items))))))
 
+    ;; Private development transaction. Lists of edges and history entries
+    ;; are persistent, so the first mutation only needs a shallow snapshot.
+    (define journal #f)
+    (define (save-cell! c)
+      (unless (assq c (vector-ref journal 0))
+        (let ((value (cell-value c)) (expression (cell-expression c))
+              (stale (cell-stale? c)) (failed (cell-failed? c))
+              (sources (cell-sources c)) (dependents (cell-dependents c)))
+          (vector-set! journal 0
+            (cons (cons c (lambda ()
+                            (set-cell-value! c value)
+                            (set-expression! c expression)
+                            (set-cell-stale! c stale)
+                            (set-cell-failed! c failed)
+                            (set-cell-sources! c sources)
+                            (set-cell-dependents! c dependents)))
+                  (vector-ref journal 0))))))
+
     (define (forget-sources! cell)
+      (when journal (save-cell! cell))
       (for-each (lambda (source)
+                  (when journal (save-cell! source))
                   (set-cell-dependents! source (without cell (cell-dependents source))))
                 (cell-sources cell))
       (set-cell-sources! cell '()))
@@ -116,6 +141,7 @@
     (define (cell-ref cell)
       (let ((reader (evaluating)))
         (when (and reader (not (memq cell (cell-sources reader))))
+          (when journal (save-cell! reader) (save-cell! cell))
           (set-cell-sources! reader (cons cell (cell-sources reader)))
           (set-cell-dependents! cell (cons reader (cell-dependents cell)))))
       (when (or (cell-stale? cell) (cell-failed? cell))
@@ -125,6 +151,7 @@
     (define (mark-dependents! cell)
       (for-each (lambda (dependent)
                   (unless (cell-stale? dependent)
+                    (when journal (save-cell! dependent))
                     (set-cell-stale! dependent #t)
                     (mark-dependents! dependent)))
                 (cell-dependents cell)))
@@ -132,6 +159,7 @@
     ;; Gives a cell a value. If it's a different one, what follows from the
     ;; cell is out of date.
     (define (assign! cell value)
+      (when journal (save-cell! cell))
       (let ((same? (equal? value (cell-value cell))))
         (set-cell-value! cell value)
         (unless same?
@@ -141,8 +169,9 @@
 
     ;; Capture the first value per cell, independently of watcher scheduling.
     (define (cell-set! cell value)
-      (let ((old (cell-value cell)) (h (cell-history cell)))
+      (let ((old (cell-value cell)) (h (canonical (cell-history cell))))
         (when (and (assign! cell value) h (or (recording?) (active-edit h)))
+          (when journal (save-history! h))
           (let ((step (history-step h)))
             (when (and (null? step) (not (active-edit h)))
               (set! pending (cons h pending)))
@@ -151,7 +180,7 @@
       (update!))
 
     (define (update!)
-      (unless (busy?)
+      (unless (or journal (busy?))
         (parameterize ((busy? #t))
           (let settle ()
             (when changed?
@@ -161,7 +190,7 @@
 
     ;; Each stack entry pairs an optional label with its cell changes.
     (define-record-type history
-      (%make-history step undo redo group limit active counts labels)
+      (%make-history step undo redo group limit active counts labels origin)
       history?
       (step history-step set-history-step!)
       (undo history-undo set-history-undo!)
@@ -170,7 +199,8 @@
       (limit step-limit)
       (active active-edit set-active-edit!)
       (counts counts)
-      (labels labels))
+      (labels labels)
+      (origin origin set-origin!))
 
     (define-record-type limit-option
       (limit-option-of n) limit-option? (n limit-value))
@@ -185,10 +215,83 @@
         (error "expected one history-limit option"))
       (%make-history '() '() '() #f
         (if (null? options) 100 (limit-value (car options))) #f
-        (transient-cell '(0 . 0)) (transient-cell '(#f . #f))))
+        (transient-cell '(0 . 0)) (transient-cell '(#f . #f)) #f))
     (define current-history (make-parameter (make-history)))
     (define pending '())
     (define recording? (make-parameter #f))
+
+    (define (canonical h) (if (and (history? h) (origin h)) (origin h) h))
+
+    (define (save-history! h)
+      (unless (assq h (vector-ref journal 0))
+        (when (active-edit h) (error "reload during an open edit"))
+        (let ((step (history-step h)) (undo (history-undo h))
+              (redo (history-redo h)) (group (history-group h)))
+          (vector-set! journal 0
+            (cons (cons h (lambda ()
+                            (set-history-step! h step)
+                            (set-history-undo! h undo)
+                            (set-history-redo! h redo)
+                            (set-history-group! h group)
+                            (set-active-edit! h #f)))
+                  (vector-ref journal 0))))))
+
+    (define (%check-cell! c)
+      (when (cell-history c) (save-history! (canonical (cell-history c)))))
+
+    ;; A recreated document adopts the stack of its first retained cell.
+    ;; Reject ambiguous ownership instead of combining independent stacks.
+    (define (%match-history! c fresh?)
+      (let ((old (canonical (cell-history c))) (new (current-history)))
+        (unless (eq? old (canonical new))
+          (unless (and fresh? old new (not (origin new))
+                       (= (step-limit old) (step-limit new))
+                       (null? (history-undo new)) (null? (history-redo new))
+                       (not (active-edit new)))
+            (error "incompatible retained history"))
+          (set-origin! new old))))
+
+    ;; Validate observed expressions while the host can still reject the
+    ;; revision. Preserve lazy evaluation for unused declarations.
+    (define (%validate-cell! c)
+      (when (and (cell-expression c) (pair? (cell-dependents c)))
+        (cell-ref c)))
+
+    (define %computed-cell computed-cell)
+    (define %detach! forget-sources!)
+    (define (%replace-expression! cell expression)
+      (forget-sources! cell)
+      (set-expression! cell expression)
+      (set-cell-stale! cell #t)
+      (mark-dependents! cell)
+      (set! changed? #t))
+
+    (define (%begin-revision! rollback! commit! discard publish)
+      (when (or journal (busy?) (recording?)) (error "busy reactive engine"))
+      (let ((before changed?) (steps pending) (previous watchers)
+            (document-before (current-history))
+            ;; Ocotillo restores global bindings before invoking rollback.
+            (saved (vector '())))
+        (rollback!
+          (lambda ()
+            (set! journal saved)
+            (dynamic-wind
+              (lambda () #f)
+              discard
+              (lambda ()
+                (for-each (lambda (entry) ((cdr entry))) (vector-ref saved 0))
+                (current-history document-before)
+                (set! watchers previous)
+                (set! pending steps)
+                (set! changed? before)
+                (set! journal #f)))))
+        (commit!
+          (lambda ()
+            (dynamic-wind
+              (lambda () #f)
+              publish
+              (lambda () (set! journal #f) (update!)))))
+        (set! journal saved)))
 
     ;; Nested commands share the outer boundary. Close the step even on
     ;; exceptional exits so a later command cannot inherit earlier writes.
@@ -255,6 +358,7 @@
     (define (end-step! h) (finish-step! h #f))
 
     (define (finish-step! h token)
+      (when journal (save-history! h))
       (let ((changes (changes-made (history-step h)))
             (edit (active-edit h)))
         (set-history-step! h '())
@@ -275,6 +379,7 @@
 
     ;;> Start a document edit, optionally naming its eventual undo step.
     (define (begin-edit! h . label)
+      (set! h (canonical h))
       (unless (or (null? label) (and (null? (cdr label)) (string? (car label))))
         (error "expected an optional edit label"))
       (end-step! h)
@@ -326,6 +431,7 @@
         result))
 
     (define (replay! h backward?)
+      (set! h (canonical h))
       (if (active-edit h)
           (let root ((edit (active-edit h)))
             (if (parent-edit edit) (root (parent-edit edit)) (abort-through! edit)))
@@ -349,7 +455,8 @@
     ;; (forget-history) leaves nothing to undo or redo, also of what a batch
     ;; that is under way has assigned. The variables keep their values.
     (define (forget-history . histories)
-      (let ((h (if (null? histories) (current-history) (car histories))))
+      (let ((h (canonical (if (null? histories) (current-history) (car histories)))))
+        (when journal (save-history! h))
         (let discard ((edit (active-edit h)))
           (when edit
             (set-edit-active! edit #f)
@@ -367,10 +474,10 @@
     ;; `can-undo?` is whether `(undo)` has a step to take back, and
     ;; `can-redo?` whether `(redo)` has one to make again. Each is read as a
     ;; computed variable is, and followed as one.
-    (define (history-undo-count h) (car (cell-ref (counts h))))
-    (define (history-redo-count h) (cdr (cell-ref (counts h))))
-    (define (history-undo-label h) (car (cell-ref (labels h))))
-    (define (history-redo-label h) (cdr (cell-ref (labels h))))
+    (define (history-undo-count h) (car (cell-ref (counts (canonical h)))))
+    (define (history-redo-count h) (cdr (cell-ref (counts (canonical h)))))
+    (define (history-undo-label h) (car (cell-ref (labels (canonical h)))))
+    (define (history-redo-label h) (cdr (cell-ref (labels (canonical h)))))
     (define (history-can-undo? h) (positive? (history-undo-count h)))
     (define (history-can-redo? h) (positive? (history-redo-count h)))
 
@@ -392,15 +499,22 @@
     (define (watch! expression react)
       (let* ((cell (computed-cell expression))
              (seen #f)
+             (initial? (if journal #t #f))
              (stopped? #f))
         (define (check!)
           (unless stopped?
             (let ((value (cell-ref cell)))
-              (unless (equal? value seen)
+              (when (or initial? (not (equal? value seen)))
+                (set! initial? #f)
                 (set! seen value)
                 (react value)))))
         (define (stop!)
           (unless stopped?
+            ;; An explicit stop during validation must also be reversible.
+            (when journal
+              (vector-set! journal 0
+                (cons (cons stop! (lambda () (set! stopped? #f)))
+                      (vector-ref journal 0))))
             (set! stopped? #t)
             (forget-sources! cell)
             (set! watchers (without check! watchers))))
@@ -409,7 +523,7 @@
           ;; computation must not subscribe to it or to its callback.
           (parameterize ((evaluating #f))
             (set! seen (cell-ref cell))
-            (react seen))
+            (if initial? (set! changed? #t) (react seen)))
           (set! watchers (append watchers (list check!)))
           ((on-dispose) stop!)
           stop!)))
@@ -436,6 +550,13 @@
     (define-syntax define-reactive-once
       (syntax-rules ()
         ((_ name value) (define-reactive name value))))
+
+    (define-syntax %read-only
+      (syntax-rules ()
+        ((_ name initializer)
+         (begin
+           (define cell initializer)
+           (define-syntax name (identifier-syntax (cell-ref cell)))))))
 
     ;;> Bind \var{name} to a read-only computed value. The next read
     ;;> reevaluates \var{expression} after a dependency changes.

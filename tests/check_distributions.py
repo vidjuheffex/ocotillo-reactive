@@ -88,6 +88,7 @@ assert find_spec("PySide6") is None and find_spec("ocotillo_reactive_qt") is Non
 """,
     )
     suites("core")
+    run(python, ROOT / "tests/test_revision_audit.py", cwd=root)
 
     install(qt)
     run("uv", "pip", "check", "--python", python)

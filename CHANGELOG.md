@@ -5,6 +5,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Shared development revision scopes for retaining reactive cells, computed
+  subscribers and document history across compatible library reloads.
+  Hosts can stage changes in an Ocotillo transaction and discard failed
+  revisions before watcher callbacks run.
+
 ## [0.9.0] - 2026-12-31
 
 ### Breaking changes
